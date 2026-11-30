@@ -16,6 +16,7 @@ Route::post('/auth/login', [UserController::class, 'login']);
 // ២. Public Endpoints (Dropdowns & ដាក់ពាក្យស្នើសុំ)
 Route::get('/departments', [CatalogController::class, 'departments']);
 Route::get('/programs', [CatalogController::class, 'programs']);
+Route::get('/site-settings', [AdminManagementController::class, 'getSiteSettings']);
 Route::post('/applications', [ApplicationController::class, 'store']);
 
 // ៣. Protected Routes (ត្រូវការ Sanctum Bearer Token)
@@ -54,7 +55,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
 
     // Public: ទាញឈ្មោះ និង Logo សាកលវិទ្យាល័យ
-Route::get('/site-settings', [AdminManagementController::class, 'getSiteSettings']);
+
 
 // ដាក់បន្ថែមចូលក្នុង Route::middleware('auth:sanctum')->group(function () { ... });
 Route::post('/departments', [AdminManagementController::class, 'storeDepartment']);

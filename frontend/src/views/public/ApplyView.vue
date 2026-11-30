@@ -78,7 +78,19 @@ const uploadDocument = async () => {
 </script>
 
 <template>
-  <div>
+  <div class="application-page">
+    <header class="application-topbar">
+      <a class="application-brand" href="/">Chenla University</a>
+      <router-link to="/login" class="signin-link">Already have an account? Sign in</router-link>
+    </header>
+    <main class="application-content">
+      <section class="application-heading">
+        <span class="eyebrow">ADMISSIONS · 2026</span>
+        <h1>Public Application</h1>
+        <p>Complete the form below to apply to Chenla University.</p>
+      </section>
+      <section class="application-card">
+        <h2 class="form-heading">Applicant information <span>Complete all required fields</span></h2>
     <h2>១. ទម្រង់ដាក់ពាក្យស្នើសុំចូលរៀន (Public Application)</h2>
     <p v-if="message"><strong>{{ message }}</strong></p>
 
@@ -122,7 +134,7 @@ const uploadDocument = async () => {
     </form>
 
     <hr v-if="createdAppId" />
-    <div v-if="createdAppId">
+    <div v-if="createdAppId" class="upload-panel">
       <h3>Upload ឯកសារភ្ជាប់ (Application #{{ createdAppId }})</h3>
       <select v-model="docType">
         <option value="national_id">National ID</option>
@@ -133,10 +145,45 @@ const uploadDocument = async () => {
       <input type="file" @change="onFileChange" />
       <button @click="uploadDocument">Upload</button>
     </div>
+      </section>
+    </main>
   </div>
 </template>
 
 <style scoped>
-.grid-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 700px; }
-input, select, button { padding: 8px; border: 1px solid #999; }
+.application-page { min-height: 100vh; background: #f6f3ec; color: #2b1a17; }
+.application-topbar { height: 72px; display: flex; align-items: center; justify-content: space-between; padding: 0 max(24px, calc((100% - 1080px) / 2)); color: #fff; background: #7a2414; border-bottom: 4px solid #d9a826; }
+.application-brand { color: #fff; font: 700 20px Georgia, 'Times New Roman', serif; text-decoration: none; }
+.signin-link { color: #fff; font-size: 14px; text-decoration: none; }
+.signin-link:hover { text-decoration: underline; }
+.application-content { max-width: 1080px; margin: 0 auto; padding: 54px 24px 72px; }
+.application-heading { margin-bottom: 28px; }
+.eyebrow { color: #9e3321; font-size: 12px; font-weight: 700; letter-spacing: 1.4px; }
+.application-heading h1 { margin: 8px 0; color: #2b1a17; font: 700 34px/1.2 Georgia, 'Times New Roman', serif; letter-spacing: 0; }
+.application-heading p { color: #6e5e59; font-size: 15px; }
+.application-card { background: #fff; border: 1px solid #e3d9d4; border-radius: 16px; padding: 28px; box-shadow: 0 8px 24px rgba(43, 26, 23, .06); }
+.application-card > h2:not(.form-heading) { display: none; }
+.application-card > p { margin-bottom: 16px; }
+.form-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 0 0 20px; color: #2b1a17; font: 700 20px Georgia, 'Times New Roman', serif; letter-spacing: 0; }
+.form-heading span { color: #867872; font: 400 12px system-ui, sans-serif; }
+.grid-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.grid-form input, .grid-form select, .upload-panel input, .upload-panel select { width: 100%; min-width: 0; height: 46px; padding: 0 13px; color: #2b1a17; background: #fcfaf8; border: 1px solid #ccbfb8; border-radius: 8px; font: 400 14px 'Kantumruy Pro', system-ui, sans-serif; }
+.grid-form input:focus, .grid-form select:focus, .upload-panel input:focus, .upload-panel select:focus { outline: 3px solid rgba(158, 51, 33, .14); border-color: #9e3321; }
+.grid-form button, .upload-panel button { min-height: 46px; padding: 10px 18px; color: #fff; background: #9e3321; border: 0; border-radius: 8px; font: 600 14px 'Kantumruy Pro', system-ui, sans-serif; cursor: pointer; }
+.grid-form button { grid-column: 1 / -1; }
+.grid-form button:hover, .upload-panel button:hover { background: #7a2414; }
+.upload-panel { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: center; margin-top: 22px; padding-top: 22px; border-top: 1px solid #e3d9d4; }
+.upload-panel h3 { grid-column: 1 / -1; color: #2b1a17; font-size: 16px; }
+@media (max-width: 640px) {
+  .application-topbar { height: 64px; padding: 0 18px; }
+  .application-brand { font-size: 17px; }
+  .signin-link { max-width: 130px; text-align: right; font-size: 12px; }
+  .application-content { padding: 34px 16px 48px; }
+  .application-heading h1 { font-size: 29px; }
+  .application-card { padding: 20px 16px; }
+  .form-heading { display: block; }
+  .form-heading span { display: block; margin-top: 6px; }
+  .grid-form, .upload-panel { grid-template-columns: 1fr; }
+  .grid-form button, .upload-panel h3 { grid-column: auto; }
+}
 </style>
