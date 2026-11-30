@@ -13,53 +13,37 @@ use Illuminate\Validation\ValidationException;
 
 class UserController extends Controller
 {
-    public function register(Request $request)
-    {
-        $validated = $request->validate([
-            'full_name' => 'required|string|max:255',
-            'dob'       => 'required|date|before:today',
-            'email'     => 'required|email|max:255|unique:users,email',
-            'phone'     => 'required|string|max:30',
-            'program'   => 'required|string|max:255',
-            'password'  => 'required|string|min:8|confirmed',
-            'terms'     => 'accepted',
-        ], [
-            'terms.accepted' => 'You must agree to the admission terms and privacy policy.',
-        ]);
+   public function register(Request $request)
+{
+    $validated = $request->validate([
+        'full_name' => 'required|string|max:255',
+        'dob'       => 'required|date|before:today',
+        'email'     => 'required|email|max:255|unique:users,email',
+        'phone'     => 'required|string|max:30',
+        'program'   => 'required|string|max:255',
+        'password'  => 'required|string|min:8|confirmed',
+        'terms'     => 'accepted',
+    ], [
+        'terms.accepted' => 'You must agree to the admission terms and privacy policy.',
+    ]);
 
-        [$user, $admission] = DB::transaction(function () use ($validated) {
-            $user = User::create([
-                'user_name'     => $validated['full_name'],
-                'email'         => $validated['email'],
-                'password_hash' => Hash::make($validated['password']),
-                'user_role'     => 'applicant',
-                'max_credit'    => 18,
-            ]);
+   $user = User::create([
+    'user_name'     => $validated['full_name'],
+    'email'         => $validated['email'],
+    'password_hash' => Hash::make($validated['password']),
+    'user_role'     => 'user',
+    'max_credit'    => 18,
+]);
 
-            $admission = Admission::create([
-                'application_no' => 'ADM-' . date('Y') . '-' . strtoupper(Str::random(4)),
-                'student_name'   => $validated['full_name'],
-                'dob'            => $validated['dob'],
-                'phone'          => $validated['phone'],
-                'email'          => $validated['email'],
-                'program'        => $validated['program'],
-                'status'         => 'pending',
-            ]);
+    $token = $user->createToken('clu-admission-token')->plainTextToken;
 
-            return [$user, $admission];
-        });
-
-        $token = $user->createToken('clu-admission-token')->plainTextToken;
-
-        return response()->json([
-            'status'    => 'success',
-            'message'   => 'Applicant account created successfully.',
-            'token'     => $token,
-            'user'      => $user,
-            'admission' => $admission,
-        ], 201);
-    }
-
+    return response()->json([
+        'status'  => 'success',
+        'message' => 'Applicant account created successfully.',
+        'token'   => $token,
+        'user'    => $user,
+    ], 201);
+}
     public function login(Request $request)
     {
         $validated = $request->validate([

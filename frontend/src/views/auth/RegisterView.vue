@@ -29,7 +29,6 @@ const form = reactive({
 const loading = ref(false);
 const errorMessage = ref("");
 const fieldErrors = ref({});
-
 const handleRegister = async () => {
   loading.value = true;
   errorMessage.value = "";
@@ -43,12 +42,15 @@ const handleRegister = async () => {
       localStorage.setItem("clu_admission", JSON.stringify(data.admission));
     }
 
-    router.push("/dashboard");
+    router.push("/courses");
   } catch (err) {
     if (err.response?.status === 422) {
       fieldErrors.value = err.response.data.errors || {};
       errorMessage.value =
         err.response.data.message || "Please check the highlighted fields.";
+    } else if (err.response) {
+      errorMessage.value =
+        err.response.data?.message || `Server error (${err.response.status}).`;
     } else {
       errorMessage.value =
         "Unable to create account. Please verify your connection.";

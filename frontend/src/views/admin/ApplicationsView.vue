@@ -1,101 +1,36 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
-import api from '../../services/api';
-
-const applications = ref<any[]>([]);
-const selected = ref<any | null>(null);
-const filterStatus = ref('');
-const message = ref('');
-
-const loadApplications = async () => {
-  try {
-    const q = filterStatus.value ? `?status=${filterStatus.value}` : '';
-    const res = await api.get(`/applications${q}`);
-    applications.value = res.data.data?.data || res.data.data || [];
-  } catch (err: any) {
-    message.value = err.response?.data?.error || 'ត្រូវការគណនី Admin ដើម្បីមើល';
-  }
-};
-
-const viewDetail = async (id: number) => {
-  const res = await api.get(`/applications/${id}`);
-  selected.value = res.data.data;
-};
-
-const changeStatus = async (id: number, status: string) => {
-  await api.patch(`/applications/${id}/status`, { status });
-  message.value = `បានប្តូរស្ថានភាព #${id} ទៅជា ${status}`;
-  await loadApplications();
-  if (selected.value?.id === id) await viewDetail(id);
-};
-
-const verifyDoc = async (docId: number) => {
-  await api.patch(`/documents/${docId}/verify`, { status: 'verified' });
-  if (selected.value) await viewDetail(selected.value.id);
-};
-
-onMounted(loadApplications);
+import { computed, ref } from 'vue'
+import PageHead from "@/components/ui/PageHead.vue"
+import DataTable from "@/components/ui/DataTable.vue"
+import Pill from "@/components/ui/Pill.vue"
+const rows = ref([
+  { id: 1, name: 'Sok Dara', dept: 'Business', date: '2 Nov', test: '12 Dec', status: 'Under review' },
+  { id: 2, name: 'Chea Sreyneang', dept: 'Engineering', date: '3 Nov', test: 'Not set', status: 'Submitted' },
+  { id: 3, name: 'Vann Sophea', dept: 'Education', date: '4 Nov', test: '12 Dec', status: 'Approved' },
+  { id: 4, name: 'Kim Rith', dept: 'Business', date: '4 Nov', test: '—', status: 'Rejected' },
+])
+const columns = [{ key: 'sel', label: '' }, ...[{key:'name',label:'Applicant'},{key:'dept',label:'Department'},{key:'date',label:'Submitted'},{key:'test',label:'Test'},{key:'status',label:'Status'},{key:'action',label:'Action'}].slice(0)]
+const q = ref(''); const selected = ref<number[]>([1, 2, 3])
+const shown = computed(() => rows.value.filter(r => !q.value || r.name.toLowerCase().includes(q.value.toLowerCase())))
+const tone = (s: string) => ({ 'Under review': 'gold', Submitted: 'gray', Approved: 'green', Rejected: 'red' }[s] as any)
+const bulk = (s: string) => rows.value.forEach(r => selected.value.includes(r.id) && (r.status = s))
 </script>
-
 <template>
-  <div>
-    <h2>២. បញ្ជីពាក្យស្នើសុំ (Admin Applications)</h2>
-    <p v-if="message"><strong>{{ message }}</strong></p>
-
-    <div style="margin-bottom: 12px">
-      ច្រោះតាមស្ថានភាព៖
-      <select v-model="filterStatus" @change="loadApplications">
-        <option value="">ទាំងអស់</option>
-        <option value="pending">pending</option>
-        <option value="under_review">under_review</option>
-        <option value="approved">approved</option>
-        <option value="rejected">rejected</option>
-      </select>
-    </div>
-
-    <table border="1" cellpadding="8" cellspacing="0" width="100%">
-      <thead>
-        <tr>
-          <th>លេខកូដ</th>
-          <th>ឈ្មោះបេក្ខជន</th>
-          <th>ជំនាញ</th>
-          <th>ស្ថានភាព</th>
-          <th>សកម្មភាព</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="app in applications" :key="app.id">
-          <td>{{ app.application_no }}</td>
-          <td>{{ app.student_name }}</td>
-          <td>{{ app.program }}</td>
-          <td>{{ app.status }}</td>
-          <td>
-            <button @click="viewDetail(app.id)">មើលលម្អិត</button>
-            <button @click="changeStatus(app.id, 'approved')">Approve</button>
-            <button @click="changeStatus(app.id, 'rejected')">Reject</button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-
-    <div v-if="selected" style="margin-top: 20px; padding: 12px; border: 1px solid #333">
-      <h3>លម្អិតពាក្យសុំ៖ {{ selected.application_no }} - {{ selected.student_name }}</h3>
-      <p>Email: {{ selected.email }} | Phone: {{ selected.phone }} | Shift: {{ selected.shift }}</p>
-
-      <h4>ឯកសារភ្ជាប់ (application_documents)</h4>
-      <ul>
-        <li v-for="doc in selected.documents || []" :key="doc.id">
-          {{ doc.doc_type }} - {{ doc.status }}
-          <button v-if="doc.status !== 'verified'" @click="verifyDoc(doc.id)">Verify</button>
-        </li>
-      </ul>
-
-      <h4>ប្រវត្តិសកម្មភាព (application_histories)</h4>
-      <ul>
-        <li v-for="h in selected.histories || []" :key="h.id">
-          {{ h.event }} ({{ h.created_at }})
-        </li>
-      </ul>
-    </div>
+  <PageHead title="Applications" sub="Review, filter and decide in bulk.">
+    <button class="btn-sm green" @click="bulk('Approved')">Approve</button><button class="btn-sm red" @click="bulk('Rejected')">Reject</button>
+    <button class="btn-p">Export CSV</button>
+  </PageHead>
+  <div class="filters" style="grid-template-columns:2fr 1fr 1fr">
+    <div><label>Search</label><input v-model="q" placeholder="Name, email or ID" /></div>
+    <div><label>Status</label><select><option>All</option></select></div>
+    <div><label>Department</label><select><option>All</option></select></div>
   </div>
+  <p class="muted-note" style="margin:0 0 10px">{{ selected.length }} selected</p>
+  <DataTable :columns="columns" :rows="shown">
+    <template #cell-sel="{ row }"><input v-model="selected" type="checkbox" :value="row.id" style="width:auto;height:auto" /></template>
+    <template #cell-status="{ value }"><Pill :tone="tone(value)">{{ value }}</Pill></template>
+    <template #cell-action="{ row }"><RouterLink :to="`/admin/applications/${row.id}`"><button class="btn-sm gray">{{ ['Approved','Rejected'].includes(row.status) ? 'View' : 'Review' }}</button></RouterLink></template>
+  </DataTable>
+  <p class="muted-note">Showing 1–{{ shown.length }} of 128.
+    <button class="btn-sm gray" style="margin-left:12px">Previous</button> <button class="btn-sm gray">Next</button></p>
 </template>

@@ -22,12 +22,14 @@ const handleLogin = async () => {
   fieldErrors.value = {};
 
   try {
-    const { data } = await api.post('/login', form);
+   const { data } = await api.post('/login', form);
     const storage = form.remember ? localStorage : sessionStorage;
     storage.setItem('clu_token', data.token);
     storage.setItem('clu_user', JSON.stringify(data.user));
 
-    router.push('/dashboard');
+    router.push(
+      data.user?.user_role === 'admin' ? '/admin/applications' : '/courses'
+    );
   } catch (err) {
     if (err.response?.status === 422) {
       fieldErrors.value = err.response.data.errors || {};
