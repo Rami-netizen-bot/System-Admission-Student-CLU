@@ -1,57 +1,57 @@
 <script setup>
-import { reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
-import AuthLayout from '../layouts/AuthLayout.vue';
-import api from '../services/api';
+import { reactive, ref } from "vue";
+import { useRouter } from "vue-router";
+import AuthLayout from '../../layouts/AuthLayout.vue';
+import api from '../../services/api';
 
 const router = useRouter();
 
 const departments = [
-  'Computer Science',
-  'Information Technology',
-  'Business Administration',
-  'Accounting & Finance',
-  'English Literature',
-  'Law & Public Administration',
+  "Computer Science",
+  "Information Technology",
+  "Business Administration",
+  "Accounting & Finance",
+  "English Literature",
+  "Law & Public Administration",
 ];
 
 const form = reactive({
-  full_name: '',
-  dob: '',
-  email: '',
-  phone: '',
-  program: '',
-  password: '',
-  password_confirmation: '',
+  full_name: "",
+  dob: "",
+  email: "",
+  phone: "",
+  program: "",
+  password: "",
+  password_confirmation: "",
   terms: false,
 });
 
 const loading = ref(false);
-const errorMessage = ref('');
+const errorMessage = ref("");
 const fieldErrors = ref({});
 
 const handleRegister = async () => {
   loading.value = true;
-  errorMessage.value = '';
+  errorMessage.value = "";
   fieldErrors.value = {};
 
   try {
-    const { data } = await api.post('/register', form);
-    localStorage.setItem('clu_token', data.token);
-    localStorage.setItem('clu_user', JSON.stringify(data.user));
+    const { data } = await api.post("/register", form);
+    localStorage.setItem("clu_token", data.token);
+    localStorage.setItem("clu_user", JSON.stringify(data.user));
     if (data.admission) {
-      localStorage.setItem('clu_admission', JSON.stringify(data.admission));
+      localStorage.setItem("clu_admission", JSON.stringify(data.admission));
     }
 
-    router.push('/dashboard');
+    router.push("/dashboard");
   } catch (err) {
     if (err.response?.status === 422) {
       fieldErrors.value = err.response.data.errors || {};
       errorMessage.value =
-        err.response.data.message || 'Please check the highlighted fields.';
+        err.response.data.message || "Please check the highlighted fields.";
     } else {
       errorMessage.value =
-        'Unable to create account. Please verify your connection.';
+        "Unable to create account. Please verify your connection.";
     }
   } finally {
     loading.value = false;
@@ -179,7 +179,7 @@ const handleRegister = async () => {
         }}</span>
 
         <button type="submit" class="btn-primary" :disabled="loading">
-          {{ loading ? 'Creating account...' : 'Create account' }}
+          {{ loading ? "Creating account..." : "Create account" }}
         </button>
       </form>
 
@@ -203,7 +203,7 @@ const handleRegister = async () => {
 }
 
 .card-title {
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: Georgia, "Times New Roman", serif;
   font-size: 1.55rem;
   color: #1f1a17;
   margin: 0 0 0.25rem 0;
@@ -259,7 +259,9 @@ const handleRegister = async () => {
   font-size: 0.86rem;
   color: #1f1a17;
   outline: none;
-  transition: border-color 0.2s, background-color 0.2s;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s;
 }
 
 .form-group input:focus,
@@ -282,7 +284,7 @@ const handleRegister = async () => {
   cursor: pointer;
 }
 
-.checkbox-row input[type='checkbox'] {
+.checkbox-row input[type="checkbox"] {
   accent-color: #93331a;
   width: 15px;
   height: 15px;

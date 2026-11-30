@@ -1,8 +1,8 @@
 <script setup>
 import { reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import AuthLayout from '../layouts/AuthLayout.vue';
-import api from '../services/api.js';
+import AuthLayout from '../../layouts/AuthLayout.vue';
+import api from '../../services/api';
 
 const router = useRouter();
 
