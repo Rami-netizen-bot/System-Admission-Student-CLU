@@ -1,113 +1,164 @@
-import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
-import StudentLayout from '../layouts/StudentLayout.vue';
-import MainLayout from '../layouts/MainLayout.vue';
-
+import {
+  createRouter,
+  createWebHistory,
+  type RouteRecordRaw,
+} from "vue-router";
+import StudentLayout from "../layouts/StudentLayout.vue";
+// import MainLayout from "../layouts/MainLayout.vue";
+import AdminLayout from "../layouts/AdminLayout.vue";
 const routes: RouteRecordRaw[] = [
-  { path: '/', redirect: '/login' },
+  { path: "/", redirect: "/login" },
   {
-    path: '/login',
-    name: 'Login',
-    component: () => import('../views/auth/LoginView.vue'),
+    path: "/login",
+    name: "Login",
+    component: () => import("../views/auth/LoginView.vue"),
   },
   {
-    path: '/register',
-    name: 'Register',
-    component: () => import('../views/auth/RegisterView.vue'),
+    path: "/register",
+    name: "Register",
+    component: () => import("../views/auth/RegisterView.vue"),
   },
 
   // Root-level redirects to /student/*
-  { path: '/courses', redirect: '/student/courses' },
-  { path: '/dashboard', redirect: '/student/courses' },
-  { path: '/enrollments', redirect: '/student/enrollments' },
-  { path: '/schedule', redirect: '/student/schedule' },
-  { path: '/apply', redirect: '/student/application' },
-  { path: '/admission', redirect: '/student/admission' },
-  { path: '/fees', redirect: '/student/fees' },
-  { path: '/notifications', redirect: '/student/messages' },
-  { path: '/profile', redirect: '/student/profile' },
+  { path: "/courses", redirect: "/student/courses" },
+  { path: "/dashboard", redirect: "/student/courses" },
+  { path: "/enrollments", redirect: "/student/enrollments" },
+  { path: "/schedule", redirect: "/student/schedule" },
+  { path: "/apply", redirect: "/student/application" },
+  { path: "/admission", redirect: "/student/admission" },
+  { path: "/fees", redirect: "/student/fees" },
+  { path: "/notifications", redirect: "/student/messages" },
+  { path: "/profile", redirect: "/student/profile" },
 
   // Student Portal
   {
-    path: '/student',
+    path: "/student",
     component: StudentLayout,
     meta: { requiresAuth: true },
     children: [
-      { path: '', redirect: '/student/courses' },
+      { path: "", redirect: "/student/courses" },
       {
-        path: 'courses',
-        name: 'StudentCourses',
-        component: () => import('../views/student/CoursesView.vue'),
+        path: "courses",
+        name: "StudentCourses",
+        component: () => import("../views/student/CoursesView.vue"),
       },
       {
-        path: 'course-detail',
-        name: 'StudentCourseDetail',
-        component: () => import('../views/student/CourseDetailView.vue'),
+        path: "course-detail",
+        name: "StudentCourseDetail",
+        component: () => import("../views/student/CourseDetailView.vue"),
       },
       {
-        path: 'enrollments',
-        name: 'StudentEnrollments',
-        component: () => import('../views/student/EnrollmentsView.vue'),
+        path: "enrollments",
+        name: "StudentEnrollments",
+        component: () => import("../views/student/EnrollmentsView.vue"),
       },
       {
-        path: 'schedule',
-        name: 'StudentSchedule',
-        component: () => import('../views/student/ScheduleView.vue'),
+        path: "schedule",
+        name: "StudentSchedule",
+        component: () => import("../views/student/ScheduleView.vue"),
       },
       {
-        path: 'application',
-        name: 'StudentApplication',
-        component: () => import('../views/student/ApplicationView.vue'),
+        path: "application",
+        name: "StudentApplication",
+        component: () => import("../views/student/ApplicationView.vue"),
       },
       {
-        path: 'admission',
-        name: 'StudentAdmission',
-        component: () => import('../views/student/AdmissionStatusView.vue'),
+        path: "admission",
+        name: "StudentAdmission",
+        component: () => import("../views/student/AdmissionStatusView.vue"),
       },
       {
-        path: 'letter',
-        name: 'StudentLetter',
-        component: () => import('../views/student/AdmissionLetterView.vue'),
+        path: "letter",
+        name: "StudentLetter",
+        component: () => import("../views/student/AdmissionLetterView.vue"),
       },
       {
-        path: 'fees',
-        name: 'StudentFees',
-        component: () => import('../views/student/FeesView.vue'),
+        path: "fees",
+        name: "StudentFees",
+        component: () => import("../views/student/FeesView.vue"),
       },
       {
-        path: 'messages',
-        name: 'StudentMessages',
-        component: () => import('../views/student/MessagesView.vue'),
+        path: "messages",
+        name: "StudentMessages",
+        component: () => import("../views/student/MessagesView.vue"),
       },
       {
-        path: 'profile',
-        name: 'StudentProfile',
-        component: () => import('../views/student/ProfileView.vue'),
+        path: "profile",
+        name: "StudentProfile",
+        component: () => import("../views/student/ProfileView.vue"),
       },
     ],
   },
 
   // Admin Portal
+ // Admin Portal (with Navbar + AdminSidebar + Footer)
   {
     path: '/admin',
-    component: MainLayout,
+    component: AdminLayout,
     meta: { requiresAuth: true, requiresAdmin: true },
     children: [
-      { path: '', redirect: '/admin/applications' },
+      { path: '', redirect: '/admin/overview' },
+      {
+        path: 'overview',
+        name: 'AdminOverview',
+        component: () => import('../views/admin/OverView.vue'),
+      },
       {
         path: 'applications',
         name: 'AdminApplications',
         component: () => import('../views/admin/ApplicationsView.vue'),
       },
       {
-        path: 'academic',
-        name: 'AdminAcademic',
+        path: 'courses',
+        name: 'AdminCourses',
         component: () => import('../views/admin/AdminAcademicView.vue'),
       },
       {
-        path: 'resources',
-        name: 'AdminResources',
+        path: 'students',
+        name: 'AdminStudents',
+        component: () => import('../views/admin/ApplicationsView.vue'),
+      },
+      {
+        path: 'requests',
+        name: 'AdminRequests',
+        component: () => import('../views/admin/ApplicationsView.vue'),
+      },
+      {
+        path: 'schedules',
+        name: 'AdminSchedules',
         component: () => import('../views/admin/AdminResourcesView.vue'),
       },
+      {
+        path: 'instructors',
+        name: 'AdminInstructors',
+        component: () => import('../views/admin/AdminResourcesView.vue'),
+      },
+      {
+        path: 'departments',
+        name: 'AdminDepartments',
+        component: () => import('../views/admin/AdminAcademicView.vue'),
+      },
+      {
+        path: 'programs',
+        name: 'AdminPrograms',
+        component: () => import('../views/admin/AdminAcademicView.vue'),
+      },
+      {
+        path: 'semesters',
+        name: 'AdminSemesters',
+        component: () => import('../views/admin/AdminAcademicView.vue'),
+      },
+      {
+        path: 'classrooms',
+        name: 'AdminClassrooms',
+        component: () => import('../views/admin/AdminResourcesView.vue'),
+      },
+      {
+        path: 'users',
+        name: 'AdminUsers',
+        component: () => import('../views/admin/AdminSettingsView.vue'),
+      },
+    
       {
         path: 'settings',
         name: 'AdminSettings',
@@ -117,7 +168,7 @@ const routes: RouteRecordRaw[] = [
   },
 
   // Fallback so unknown URLs never show a blank screen
-  { path: '/:pathMatch(.*)*', redirect: '/student/courses' },
+  { path: "/:pathMatch(.*)*", redirect: "/student/courses" },
 ];
 
 const router = createRouter({
@@ -127,17 +178,19 @@ const router = createRouter({
 
 router.beforeEach((to) => {
   const token =
-    localStorage.getItem('clu_token') || sessionStorage.getItem('clu_token');
+    localStorage.getItem("clu_token") || sessionStorage.getItem("clu_token");
   const user = JSON.parse(
-    localStorage.getItem('clu_user') || sessionStorage.getItem('clu_user') || '{}'
+    localStorage.getItem("clu_user") ||
+      sessionStorage.getItem("clu_user") ||
+      "{}",
   );
 
   if (to.meta.requiresAuth && !token) {
-    return '/login';
+    return "/login";
   }
 
-  if (to.meta.requiresAdmin && user.user_role !== 'admin') {
-    return '/student/courses';
+  if (to.meta.requiresAdmin && user.user_role !== "admin") {
+    return "/student/courses";
   }
 });
 
