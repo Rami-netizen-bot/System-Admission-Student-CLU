@@ -1,12 +1,29 @@
 <?php
+
 namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
-class Semester extends Model
+class Program extends Model
 {
-    protected $fillable = ['name', 'start_date', 'end_date', 'is_current'];
-    protected $casts = ['is_current' => 'boolean', 'start_date' => 'date', 'end_date' => 'date'];
+    use HasFactory;
 
-    public function courses() { return $this->hasMany(Course::class); }
-    public function addDropPeriods() { return $this->hasMany(AddDropPeriod::class); }
+    protected $fillable = [
+        'department_id',
+        'name',
+        'degree_level',
+        'duration_months',
+        'status',
+    ];
+
+    public function department()
+    {
+        return $this->belongsTo(Department::class);
+    }
+
+    public function students()
+    {
+        return $this->hasMany(Student::class);
+    }
 }
