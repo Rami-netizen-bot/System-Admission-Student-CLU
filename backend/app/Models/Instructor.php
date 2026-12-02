@@ -10,21 +10,33 @@ class Instructor extends Model
     use HasFactory;
 
     protected $fillable = [
-        'user_id',
         'department_id',
+        'program_id',
+        'semester_id',
+        'classroom_id',
         'name',
         'email',
         'phone',
     ];
 
-    public function user()
-    {
-        return $this->belongsTo(User::class, 'user_id', 'user_id');
-    }
-
     public function department()
     {
         return $this->belongsTo(Department::class);
+    }
+
+    public function program()
+    {
+        return $this->belongsTo(Program::class);
+    }
+
+    public function semester()
+    {
+        return $this->belongsTo(Semester::class);
+    }
+
+    public function classroom()
+    {
+        return $this->belongsTo(Classroom::class);
     }
 
     public function courses()
