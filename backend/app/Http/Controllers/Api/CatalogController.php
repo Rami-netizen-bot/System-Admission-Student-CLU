@@ -13,16 +13,25 @@ class CatalogController extends Controller
 {
     public function departments()
     {
-        return response()->json(['data' => Department::orderBy('name')->get()]);
+        return response()->json([
+            'data' => Department::withCount(['instructors', 'courses'])
+                ->orderBy('id')
+                ->get(),
+        ]);
     }
 
     public function programs(Request $request)
     {
-        $query = Program::where('status', 'active');
+        $query = Program::with('department:id,code,name');
+
+        if (!$request->boolean('all')) {
+            $query->where('status', 'active');
+        }
         if ($request->filled('department_id')) {
             $query->where('department_id', $request->department_id);
         }
-        return response()->json(['data' => $query->get()]);
+
+        return response()->json(['data' => $query->orderBy('id')->get()]);
     }
 
     public function semesters()
@@ -33,12 +42,18 @@ class CatalogController extends Controller
     public function courses(Request $request)
     {
         $query = Course::with(['department:id,code,name', 'instructor:id,name', 'schedules'])
-            ->where('status', 'open');
+            ->withCount([
+                'enrollments as enrolled_count' => fn ($q) => $q->whereIn('status', ['enrolled', 'registered']),
+            ]);
 
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
         if ($request->filled('semester_id')) {
             $query->where('semester_id', $request->semester_id);
         }
-        return response()->json(['data' => $query->get()]);
+
+        return response()->json(['data' => $query->orderBy('code')->get()]);
     }
 
     public function storeCourse(Request $request)
@@ -56,6 +71,7 @@ class CatalogController extends Controller
             'credits'       => 'required|integer|min:1|max:6',
             'capacity'      => 'required|integer|min:1',
             'description'   => 'nullable|string',
+            'status'        => 'nullable|in:open,closed,full',
         ]);
 
         $course = Course::create($validated);

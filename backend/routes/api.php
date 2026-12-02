@@ -1,12 +1,15 @@
+
+
+```php
 <?php
 
+use App\Http\Controllers\Api\AdminManagementController;
 use App\Http\Controllers\Api\ApplicationController;
 use App\Http\Controllers\Api\CatalogController;
 use App\Http\Controllers\Api\EnrollmentController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\UserController;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\AdminManagementController;
 
 // ១. Authentication (Public)
 Route::post('/register', [UserController::class, 'register']);
@@ -53,35 +56,50 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/notifications/{id}/read', [NotificationController::class, 'markRead']);
     Route::put('/notification-settings', [NotificationController::class, 'updateSettings']);
 
+    // និស្សិត និងសេចក្តីជូនដំណឹង (Admin Students & Announcements)
+    Route::get('/students', [AdminManagementController::class, 'students']);
+    Route::patch('/students/{id}/status', [AdminManagementController::class, 'updateStudentStatus']);
+    Route::post('/announcements', [AdminManagementController::class, 'sendAnnouncement']);
 
-    // Public: ទាញឈ្មោះ និង Logo សាកលវិទ្យាល័យ
+    // គ្រប់គ្រងអ្នកប្រើប្រាស់ (Admin Users)
+    Route::get('/users', [AdminManagementController::class, 'users']);
+    Route::post('/users', [AdminManagementController::class, 'storeUser']);
+    Route::put('/users/{id}', [AdminManagementController::class, 'updateUser']);
+    Route::delete('/users/{id}', [AdminManagementController::class, 'destroyUser']);
 
+    // ការគ្រប់គ្រងមហាវិទ្យាល័យ ជំនាញ ឆមាស សាស្ត្រាចារ្យ បន្ទប់រៀន និងការកំណត់
+    Route::post('/departments', [AdminManagementController::class, 'storeDepartment']);
+    Route::put('/departments/{id}', [AdminManagementController::class, 'updateDepartment']);
+    Route::delete('/departments/{id}', [AdminManagementController::class, 'destroyDepartment']);
 
-// ដាក់បន្ថែមចូលក្នុង Route::middleware('auth:sanctum')->group(function () { ... });
-Route::post('/departments', [AdminManagementController::class, 'storeDepartment']);
-Route::delete('/departments/{id}', [AdminManagementController::class, 'destroyDepartment']);
+    Route::post('/programs', [AdminManagementController::class, 'storeProgram']);
+    Route::put('/programs/{id}', [AdminManagementController::class, 'updateProgram']);
+    Route::delete('/programs/{id}', [AdminManagementController::class, 'destroyProgram']);
 
-Route::post('/programs', [AdminManagementController::class, 'storeProgram']);
-Route::delete('/programs/{id}', [AdminManagementController::class, 'destroyProgram']);
+    Route::post('/semesters', [AdminManagementController::class, 'storeSemester']);
+    Route::put('/semesters/{id}', [AdminManagementController::class, 'updateSemester']);
+    Route::delete('/semesters/{id}', [AdminManagementController::class, 'destroySemester']);
 
-Route::post('/semesters', [AdminManagementController::class, 'storeSemester']);
-Route::delete('/semesters/{id}', [AdminManagementController::class, 'destroySemester']);
+    Route::get('/add-drop-periods', [AdminManagementController::class, 'addDropPeriods']);
+    Route::post('/add-drop-periods', [AdminManagementController::class, 'storeAddDropPeriod']);
+    Route::put('/add-drop-periods/{id}', [AdminManagementController::class, 'updateAddDropPeriod']);
+    Route::patch('/add-drop-periods/{id}/close', [AdminManagementController::class, 'closeAddDropPeriod']);
+    Route::delete('/add-drop-periods/{id}', [AdminManagementController::class, 'destroyAddDropPeriod']);
 
-Route::get('/add-drop-periods', [AdminManagementController::class, 'addDropPeriods']);
-Route::post('/add-drop-periods', [AdminManagementController::class, 'storeAddDropPeriod']);
-Route::delete('/add-drop-periods/{id}', [AdminManagementController::class, 'destroyAddDropPeriod']);
+    Route::get('/instructors', [AdminManagementController::class, 'instructors']);
+    Route::post('/instructors', [AdminManagementController::class, 'storeInstructor']);
+    Route::put('/instructors/{id}', [AdminManagementController::class, 'updateInstructor']);
+    Route::delete('/instructors/{id}', [AdminManagementController::class, 'destroyInstructor']);
 
-Route::get('/instructors', [AdminManagementController::class, 'instructors']);
-Route::post('/instructors', [AdminManagementController::class, 'storeInstructor']);
-Route::delete('/instructors/{id}', [AdminManagementController::class, 'destroyInstructor']);
+    Route::get('/classrooms', [AdminManagementController::class, 'classrooms']);
+    Route::post('/classrooms', [AdminManagementController::class, 'storeClassroom']);
+    Route::put('/classrooms/{id}', [AdminManagementController::class, 'updateClassroom']);
+    Route::delete('/classrooms/{id}', [AdminManagementController::class, 'destroyClassroom']);
 
-Route::get('/classrooms', [AdminManagementController::class, 'classrooms']);
-Route::post('/classrooms', [AdminManagementController::class, 'storeClassroom']);
-Route::delete('/classrooms/{id}', [AdminManagementController::class, 'destroyClassroom']);
+    Route::get('/course-schedules', [AdminManagementController::class, 'schedules']);
+    Route::post('/course-schedules', [AdminManagementController::class, 'storeSchedule']);
+    Route::put('/course-schedules/{id}', [AdminManagementController::class, 'updateSchedule']);
+    Route::delete('/course-schedules/{id}', [AdminManagementController::class, 'destroySchedule']);
 
-Route::get('/course-schedules', [AdminManagementController::class, 'schedules']);
-Route::post('/course-schedules', [AdminManagementController::class, 'storeSchedule']);
-Route::delete('/course-schedules/{id}', [AdminManagementController::class, 'destroySchedule']);
-
-Route::put('/site-settings', [AdminManagementController::class, 'saveSiteSettings']);
+    Route::put('/site-settings', [AdminManagementController::class, 'saveSiteSettings']);
 });
