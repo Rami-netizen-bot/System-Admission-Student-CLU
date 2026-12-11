@@ -1,6 +1,6 @@
 
 
-```php
+
 <?php
 
 use App\Http\Controllers\Api\AdminManagementController;
@@ -10,8 +10,8 @@ use App\Http\Controllers\Api\EnrollmentController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\UserController;
 use Illuminate\Support\Facades\Route;
-
-// ១. Authentication (Public)
+use App\Http\Controllers\Api\ProfileController;
+// 1. Authentication (Public)
 Route::post('/register', [UserController::class, 'register']);
 Route::post('/login', [UserController::class, 'login']);
 Route::post('/auth/login', [UserController::class, 'login']);
@@ -22,14 +22,14 @@ Route::get('/programs', [CatalogController::class, 'programs']);
 Route::get('/site-settings', [AdminManagementController::class, 'getSiteSettings']);
 Route::post('/applications', [ApplicationController::class, 'store']);
 
-// ៣. Protected Routes (ត្រូវការ Sanctum Bearer Token)
+// 3. Protected Routes ( Sanctum Bearer Token)
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [UserController::class, 'me']);
     Route::post('/logout', [UserController::class, 'logout']);
     Route::get('/auth/me', [UserController::class, 'me']);
     Route::post('/auth/logout', [UserController::class, 'logout']);
 
-    // ឆមាស និងមុខវិជ្ជា
+    // semester and subject 
     Route::get('/semesters', [CatalogController::class, 'semesters']);
     Route::get('/courses', [CatalogController::class, 'courses']);
     Route::post('/courses', [CatalogController::class, 'storeCourse']);
@@ -42,14 +42,15 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/applications/{id}', [ApplicationController::class, 'update']);
     Route::patch('/applications/{id}/status', [ApplicationController::class, 'updateStatus']);
     Route::delete('/applications/{id}', [ApplicationController::class, 'destroy']);
-    Route::post('/applications/{id}/documents', [ApplicationController::class, 'uploadDocument']);
-    Route::patch('/documents/{id}/verify', [ApplicationController::class, 'verifyDocument']);
+    Route::get('/my-application', [ApplicationController::class, 'myApplication']);
+    Route::post('/applications/{id}/submit', [ApplicationController::class, 'submit']);
     Route::get('/applications/{id}/history', [ApplicationController::class, 'history']);
 
     // ការចុះឈ្មោះរៀនមុខវិជ្ជា
     Route::post('/enrollments', [EnrollmentController::class, 'enroll']);
     Route::delete('/enrollments/{id}', [EnrollmentController::class, 'drop']);
     Route::get('/students/{id}/enrollments', [EnrollmentController::class, 'studentEnrollments']);
+    Route::get('/my-schedule', [EnrollmentController::class, 'mySchedule']);
 
     // ការជូនដំណឹង
     Route::get('/notifications', [NotificationController::class, 'index']);
@@ -102,4 +103,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/course-schedules/{id}', [AdminManagementController::class, 'destroySchedule']);
 
     Route::put('/site-settings', [AdminManagementController::class, 'saveSiteSettings']);
+
+    // Inside Route::middleware('auth:sanctum')->group(function () { ... });
+    Route::prefix('profile')->group(function () {
+        Route::get('/', [ProfileController::class, 'show']);
+        Route::post('/details', [ProfileController::class, 'updateDetails']);
+        Route::put('/password', [ProfileController::class, 'updatePassword']);
+        Route::patch('/notifications', [ProfileController::class, 'updateNotifications']);
+    });
 });

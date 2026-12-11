@@ -13,7 +13,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-
+use Illuminate\Support\Facades\Storage;
 class ApplicationController extends Controller
 {
     // POST /api/applications (Public - តាមទម្រង់ឯកសារ Week 5)
@@ -198,27 +198,93 @@ class ApplicationController extends Controller
         return response()->json(['message' => 'ធ្វើបច្ចុប្បន្នភាពស្ថានភាពជោគជ័យ', 'data' => $admission->fresh()]);
     }
 
-    // POST /api/applications/{id}/documents
+   // GET /api/my-application (Student / Applicant)
+    public function myApplication(Request $request)
+    {
+        $admission = Admission::with(['programDetail', 'intake', 'documents', 'histories'])
+            ->where('email', $request->user()->email)
+            ->latest()
+            ->first();
+
+        return response()->json(['data' => $admission]);
+    }
+
+    // POST /api/applications/{id}/documents (Upload or Replace)
     public function uploadDocument(Request $request, int $id)
     {
         $request->validate([
             'doc_type' => 'required|in:national_id,certificate,transcript,photo',
-            'file'     => 'required|file|mimes:pdf,jpg,jpeg,png|max:2048',
+            'file'     => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
         ]);
 
-        if (!Admission::where('id', $id)->exists()) {
+        $admission = Admission::find($id);
+        if (!$admission) {
             return response()->json(['error' => 'រកមិនឃើញពាក្យស្នើសុំទេ'], 404);
         }
 
+        // Remove old file if replacing an existing document type
+        $existing = ApplicationDocument::where('admission_id', $id)
+            ->where('doc_type', $request->doc_type)
+            ->first();
+
+        if ($existing) {
+            $oldPath = str_replace('/storage/', '', $existing->file_url);
+            Storage::disk('public')->delete($oldPath);
+        }
+
         $path = $request->file('file')->store('admissions/documents', 'public');
-        $doc = ApplicationDocument::create([
+
+        $doc = ApplicationDocument::updateOrCreate(
+            [
+                'admission_id' => $id,
+                'doc_type'     => $request->doc_type,
+            ],
+            [
+                'file_url' => '/storage/' . $path,
+                'status'   => 'pending',
+            ]
+        );
+
+        ApplicationHistory::create([
             'admission_id' => $id,
-            'doc_type'     => $request->doc_type,
-            'file_url'     => '/storage/' . $path,
-            'status'       => 'pending',
+            'event'        => 'document_uploaded_' . $request->doc_type,
+            'actor_id'     => $request->user()?->user_id,
         ]);
 
         return response()->json(['message' => 'Upload ឯកសារជោគជ័យ', 'data' => $doc], 201);
+    }
+
+    // POST /api/applications/{id}/submit (Student / Applicant)
+    public function submit(Request $request, int $id)
+    {
+        $admission = Admission::with('documents')->find($id);
+        if (!$admission) {
+            return response()->json(['error' => 'រកមិនឃើញពាក្យស្នើសុំទេ'], 404);
+        }
+
+        $uploadedTypes = $admission->documents->pluck('doc_type')->toArray();
+        $required = ['national_id', 'certificate', 'photo'];
+
+        if (count(array_diff($required, $uploadedTypes)) > 0) {
+            return response()->json([
+                'error' => 'សូម Upload ឯកសារចាំបាច់ទាំង ៣ មុនពេលដាក់ពាក្យ (Please upload all 3 required documents).',
+            ], 422);
+        }
+
+        DB::transaction(function () use ($request, $admission) {
+            $admission->update(['status' => 'under_review']);
+
+            ApplicationHistory::create([
+                'admission_id' => $admission->id,
+                'event'        => 'application_submitted_for_review',
+                'actor_id'     => $request->user()->user_id,
+            ]);
+        });
+
+        return response()->json([
+            'message' => 'ដាក់ពាក្យស្នើសុំជោគជ័យ',
+            'data'    => $admission->fresh(['programDetail', 'intake', 'documents', 'histories']),
+        ]);
     }
 
     // PATCH /api/documents/{id}/verify (Admin)
@@ -263,4 +329,13 @@ class ApplicationController extends Controller
         $admission->delete();
         return response()->json(['message' => 'លុបពាក្យស្នើសុំជោគជ័យ']);
     }
+
+    
+
+
+
+
+
+
+
 }

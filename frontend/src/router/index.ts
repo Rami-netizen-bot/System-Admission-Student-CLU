@@ -6,6 +6,7 @@ import {
 import StudentLayout from "../layouts/StudentLayout.vue";
 // import MainLayout from "../layouts/MainLayout.vue";
 import AdminLayout from "../layouts/AdminLayout.vue";
+
 const routes: RouteRecordRaw[] = [
   { path: "/", redirect: "/login" },
   {
@@ -36,6 +37,7 @@ const routes: RouteRecordRaw[] = [
     component: StudentLayout,
     meta: { requiresAuth: true },
     children: [
+ 
       { path: "", redirect: "/student/courses" },
       {
         path: "courses",
@@ -47,7 +49,7 @@ const routes: RouteRecordRaw[] = [
         name: "StudentCourseDetail",
         component: () => import("../views/student/CourseDetailView.vue"),
       },
-      {
+    {
         path: "enrollments",
         name: "StudentEnrollments",
         component: () => import("../views/student/EnrollmentsView.vue"),
@@ -90,8 +92,7 @@ const routes: RouteRecordRaw[] = [
     ],
   },
 
-  // Admin Portal
-  // Admin Portal (with Navbar + AdminSidebar + Footer)
+
   // Admin Portal (with Navbar + AdminSidebar + Footer)
   {
     path: "/admin",
@@ -192,14 +193,37 @@ const router = createRouter({
   routes,
 });
 
+const getStoredUser = () => {
+  const raw =
+    localStorage.getItem("clu_user") || sessionStorage.getItem("clu_user");
+  if (!raw || raw === "undefined" || raw === "null") {
+    localStorage.removeItem("clu_user");
+    sessionStorage.removeItem("clu_user");
+    return {};
+  }
+  try {
+    return JSON.parse(raw) || {};
+  } catch {
+    localStorage.removeItem("clu_user");
+    sessionStorage.removeItem("clu_user");
+    return {};
+  }
+};
+
 router.beforeEach((to) => {
-  const token =
+  const rawToken =
     localStorage.getItem("clu_token") || sessionStorage.getItem("clu_token");
-  const user = JSON.parse(
-    localStorage.getItem("clu_user") ||
-      sessionStorage.getItem("clu_user") ||
-      "{}",
-  );
+  const token =
+    rawToken && rawToken !== "undefined" && rawToken !== "null"
+      ? rawToken
+      : null;
+
+  if (!token) {
+    localStorage.removeItem("clu_token");
+    sessionStorage.removeItem("clu_token");
+  }
+
+  const user = getStoredUser();
 
   if (to.meta.requiresAuth && !token) {
     return "/login";

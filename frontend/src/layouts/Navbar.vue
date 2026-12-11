@@ -1,48 +1,58 @@
 <script setup lang="ts">
-import { computed, inject, ref, type Ref } from 'vue';
-import { useRouter } from 'vue-router';
-import api from '../services/api';
+import { computed, inject, ref, type Ref } from "vue";
+import { useRouter } from "vue-router";
+import api from "../services/api";
 
 const router = useRouter();
-const lang = inject<Ref<'EN' | 'KM'>>('lang', ref('EN'));
-
+const lang = inject<Ref<"EN" | "KM">>("lang", ref("EN"));
+// Where "View site" should open. Change '/' to '/courses' if you want the student area.
+const siteHref = computed(() => router.resolve('/').href);
 const user = computed(() =>
   JSON.parse(
-    localStorage.getItem('clu_user') ||
-      sessionStorage.getItem('clu_user') ||
-      '{}'
-  )
+    localStorage.getItem("clu_user") ||
+      sessionStorage.getItem("clu_user") ||
+      "{}",
+  ),
 );
 
 const toggleLang = () => {
-  lang.value = lang.value === 'EN' ? 'KM' : 'EN';
+  lang.value = lang.value === "EN" ? "KM" : "EN";
 };
 
 const signOut = async () => {
   try {
-    await api.post('/logout');
+    await api.post("/logout");
   } catch {
     // Ignore if token already expired
   } finally {
-    localStorage.removeItem('clu_token');
-    localStorage.removeItem('clu_user');
-    localStorage.removeItem('clu_admission');
-    sessionStorage.removeItem('clu_token');
-    sessionStorage.removeItem('clu_user');
-    router.push('/login');
+    localStorage.removeItem("clu_token");
+    localStorage.removeItem("clu_user");
+    localStorage.removeItem("clu_admission");
+    sessionStorage.removeItem("clu_token");
+    sessionStorage.removeItem("clu_user");
+    router.push("/login");
   }
 };
 </script>
 
 <template>
   <header class="clu-navbar">
-    <div class="watermark" aria-hidden="true">ចេនឡា</div>
+    <!-- <div class="watermark" aria-hidden="true">ចេនឡា</div> -->
     <div class="nav-row">
+     
       <div class="brand">
         <div class="crest">CLU</div>
         <span class="uni-title">
-          {{ lang === 'EN' ? 'Chenla University' : 'សាកលវិទ្យាល័យ ចេនឡា' }}
+          {{ lang === "EN" ? "Chenla University" : "សាកលវិទ្យាល័យ ចេនឡា" }}
         </span>
+         <a
+        :href="siteHref"
+        target="_blank"
+        rel="noopener"
+        class="outline-btn view-site"
+      >
+        {{ lang === "EN" ? "View site" : "មើលគេហទំព័រ" }} ↗
+      </a>
       </div>
 
       <div class="spacer"></div>
@@ -50,9 +60,9 @@ const signOut = async () => {
       <button type="button" class="outline-btn" @click="toggleLang">
         EN / ខ្មែរ
       </button>
-      <span class="role-label">{{ user.user_name || 'Admin' }}</span>
+      <span class="role-label">{{ user.user_name || "Admin" }}</span>
       <button type="button" class="outline-btn" @click="signOut">
-        {{ lang === 'EN' ? 'Sign out' : 'ចាកចេញ' }}
+        {{ lang === "EN" ? "Sign out" : "ចាកចេញ" }}
       </button>
     </div>
   </header>
