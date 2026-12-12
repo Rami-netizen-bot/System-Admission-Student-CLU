@@ -11,7 +11,20 @@ const message = ref('');
 
 const instForm = ref({ department_id: '', name: '', email: '', phone: '' });
 const roomForm = ref({ building: '', room_number: '', capacity: 35, equipment: '' });
-const schedForm = ref({ course_id: '', classroom_id: '', day_of_week: 1, start_time: '08:00', end_time: '10:00' });
+const schedForm = ref({
+  course_id: '',
+  classroom_id: '',
+  degree_level: 'bachelor',
+  day_of_week: 1,
+  start_time: '08:00',
+  end_time: '10:00',
+});
+
+const degreeLabels: Record<string, string> = {
+  bachelor: 'បរិញ្ញាបត្រ',
+  associate: 'បរិញ្ញាបត្ររង',
+  master: 'បរិញ្ញាបត្រជាន់ខ្ពស់',
+};
 
 const dayNames: Record<number, string> = {
   1: 'ចន្ទ', 2: 'អង្គារ', 3: 'ពុធ', 4: 'ព្រហស្បតិ៍', 5: 'សុក្រ', 6: 'សៅរ៍', 7: 'អាទិត្យ',
@@ -136,6 +149,12 @@ onMounted(loadAll);
           <option value="">-- បន្ទប់រៀន --</option>
           <option v-for="r in classrooms" :key="r.id" :value="r.id">{{ r.building }} {{ r.room_number }}</option>
         </select>
+        <select v-model="schedForm.degree_level" required>
+          <option value="" disabled>-- កម្រិត --</option>
+          <option value="bachelor">បរិញ្ញាបត្រ</option>
+          <option value="associate">បរិញ្ញាបត្ររង</option>
+          <option value="master">បរិញ្ញាបត្រជាន់ខ្ពស់</option>
+        </select>
         <select v-model.number="schedForm.day_of_week">
           <option v-for="(label, num) in dayNames" :key="num" :value="Number(num)">{{ label }}</option>
         </select>
@@ -144,12 +163,13 @@ onMounted(loadAll);
         <button type="submit">បន្ថែម</button>
       </form>
       <table border="1" cellpadding="6" cellspacing="0" width="100%">
-        <thead><tr><th>ID</th><th>មុខវិជ្ជា</th><th>បន្ទប់</th><th>ថ្ងៃ</th><th>ម៉ោង</th><th>សកម្មភាព</th></tr></thead>
+        <thead><tr><th>ID</th><th>មុខវិជ្ជា</th><th>បន្ទប់</th><th>កម្រិត</th><th>ថ្ងៃ</th><th>ម៉ោង</th><th>សកម្មភាព</th></tr></thead>
         <tbody>
           <tr v-for="s in schedules" :key="s.id">
             <td>{{ s.id }}</td>
             <td>{{ s.course?.code }} - {{ s.course?.title }}</td>
             <td>{{ s.classroom?.building }} {{ s.classroom?.room_number }}</td>
+            <td>{{ degreeLabels[s.degree_level] || s.degree_level || 'បរិញ្ញាបត្រ' }}</td>
             <td>{{ dayNames[s.day_of_week] || s.day_of_week }}</td>
             <td>{{ s.start_time }} - {{ s.end_time }}</td>
             <td><button @click="removeItem('/course-schedules', s.id)">Delete</button></td>

@@ -22,12 +22,10 @@ const routes: RouteRecordRaw[] = [
   // Root-level redirects to /student/*
   { path: "/courses", redirect: "/student/courses" },
   { path: "/dashboard", redirect: "/student/courses" },
-  { path: "/enrollments", redirect: "/student/enrollments" },
   { path: "/schedule", redirect: "/student/schedule" },
   { path: "/apply", redirect: "/student/application" },
   { path: "/admission", redirect: "/student/admission" },
   { path: "/fees", redirect: "/student/fees" },
-  { path: "/notifications", redirect: "/student/messages" },
   { path: "/profile", redirect: "/student/profile" },
 
   // Student Portal
@@ -46,11 +44,6 @@ const routes: RouteRecordRaw[] = [
         path: "course-detail",
         name: "StudentCourseDetail",
         component: () => import("../views/student/CourseDetailView.vue"),
-      },
-      {
-        path: "enrollments",
-        name: "StudentEnrollments",
-        component: () => import("../views/student/EnrollmentsView.vue"),
       },
       {
         path: "schedule",
@@ -78,11 +71,6 @@ const routes: RouteRecordRaw[] = [
         component: () => import("../views/student/FeesView.vue"),
       },
       {
-        path: "messages",
-        name: "StudentMessages",
-        component: () => import("../views/student/MessagesView.vue"),
-      },
-      {
         path: "profile",
         name: "StudentProfile",
         component: () => import("../views/student/ProfileView.vue"),
@@ -98,7 +86,12 @@ const routes: RouteRecordRaw[] = [
     component: AdminLayout,
     meta: { requiresAuth: true, requiresAdmin: true },
     children: [
-      { path: "", redirect: "/admin/overview" },
+      { path: "", redirect: "/admin/dashboard" },
+      {
+        path: "dashboard",
+        name: "AdminDashboard",
+        component: () => import("../views/admin/AdminDashboardView.vue"),
+      },
       {
         path: "overview",
         name: "AdminOverview",
@@ -109,12 +102,11 @@ const routes: RouteRecordRaw[] = [
         name: "AdminApplications",
         component: () => import("../views/admin/ApplicationsView.vue"),
       },
-      // {
-      //   path: "applications/:id",
-      //   name: "AdminApplicationReview",
-      //   component: () => import("../views/admin/ApplicationReviewView.vue"),
-      // },
-      
+      {
+        path: "applications/:id",
+        name: "AdminApplicationReview",
+        component: () => import("../views/admin/ApplicationReviewView.vue"),
+      },
      {
         path: "courses",
         name: "AdminCourses",
@@ -135,20 +127,15 @@ const routes: RouteRecordRaw[] = [
         name: "AdminDepartments",
         component: () => import("../views/admin/DepartmentsView.vue"),
       },
-     {
+      {
         path: "schedules",
         name: "AdminSchedules",
-        component: () => import("../views/admin/SchedulesView.vue"),
+        component: () => import("../views/admin/AdminResourcesView.vue"),
       },
       {
-        path: "schedules/create",
-        name: "AdminScheduleCreate",
-        component: () => import("../views/admin/ScheduleFormView.vue"),
-      },
-     {
         path: "instructors",
         name: "AdminInstructors",
-        component: () => import("../views/admin/InstructorsView.vue"),
+        component: () => import("../views/admin/AdminResourcesView.vue"),
       },
      {
         path: "programs",
@@ -175,10 +162,10 @@ const routes: RouteRecordRaw[] = [
         name: "AdminReports",
         component: () => import("../views/admin/OverView.vue"),
       },
-     {
+      {
         path: "settings",
         name: "AdminSettings",
-        component: () => import("../views/admin/SettingsView.vue"),
+        component: () => import("../views/admin/AdminSettingsView.vue"),
       },
     ],
   },

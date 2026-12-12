@@ -1,198 +1,728 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue';
-import { useRouter } from 'vue-router';
-import api from '../services/api';
+import { computed, onBeforeUnmount, onMounted, provide, ref } from "vue";
+import { useRouter } from "vue-router";
+import api from "../services/api";
+import Footer from "./Footer.vue";
 
 const router = useRouter();
-const lang = ref<'EN' | 'KM'>('EN');
+
+const savedLang = localStorage.getItem("clu_lang");
+const lang = ref<"EN" | "KM">(savedLang === "KM" ? "KM" : "EN");
+const searchQuery = ref("");
+const searchInputRef = ref<HTMLInputElement | null>(null);
+const mobileSearchOpen = ref(false);
+const menuOpen = ref(false);
+const menuRef = ref<HTMLElement | null>(null);
+
+const toggleLanguage = () => {
+  lang.value = lang.value === "EN" ? "KM" : "EN";
+  localStorage.setItem("clu_lang", lang.value);
+};
+
+provide("lang", lang);
 
 const user = computed(() =>
   JSON.parse(
-    localStorage.getItem('clu_user') ||
-      sessionStorage.getItem('clu_user') ||
-      '{}'
+    localStorage.getItem("clu_user") ||
+      sessionStorage.getItem("clu_user") ||
+      "{}"
   )
 );
 
+const displayName = computed(() => user.value.user_name || "Student");
+const displayEmail = computed(() => user.value.email || "student@chenla.edu.kh");
+
+const initials = computed(() => {
+  const parts = String(displayName.value).trim().split(/\s+/);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  }
+  return String(displayName.value).slice(0, 2).toUpperCase() || "ST";
+});
+
 const tabs = [
-  { to: '/courses', label: 'Courses' },
-  { to: '/enrollments', label: 'My enrollments' },
-  { to: '/schedule', label: 'My schedule' },
-  { to: '/apply', label: 'Application' },
-  { to: '/dashboard', label: 'Admission status' },
-  { to: '/fees', label: 'Fees' },
-  { to: '/notifications', label: 'Messages' },
-  { to: '/profile', label: 'Profile' },
+  { to: "/student/courses", en: "Courses", km: "មុខវិជ្ជា" },
+  { to: "/student/application", en: "Application", km: "ពាក្យស្នើសុំ" },
+  { to: "/student/schedule", en: "My Schedule", km: "កាលវិភាគ" },
+  { to: "/student/admission", en: "Admission Status", km: "ស្ថានភាពចូលរៀន" },
+  { to: "/student/fees", en: "Fees", km: "ថ្លៃសិក្សា" },
+  { to: "/student/profile", en: "Profile", km: "ប្រវត្តិរូប" },
 ];
 
+const mobileNav = [
+  { to: "/student/courses", en: "Courses", km: "មុខវិជ្ជា", icon: "book" },
+  { to: "/student/admission", en: "Admission", km: "ចូលរៀន", icon: "list" },
+  { to: "/student/schedule", en: "Schedule", km: "កាលវិភាគ", icon: "calendar" },
+  { to: "/student/fees", en: "Fees", km: "ថ្លៃសិក្សា", icon: "wallet" },
+  { to: "/student/profile", en: "Profile", km: "ប្រវត្តិរូប", icon: "user" },
+];
+
+const handleSearch = () => {
+  const q = searchQuery.value.trim();
+  if (!q) return;
+  mobileSearchOpen.value = false;
+  router.push({ path: "/student/courses", query: { q } });
+};
+
 const signOut = async () => {
+  menuOpen.value = false;
   try {
-    await api.post('/logout');
+    await api.post("/logout");
+  } catch {
+    // Clear local session even if token already expired
   } finally {
-    localStorage.clear();
-    sessionStorage.clear();
-    router.push('/login');
+    localStorage.removeItem("clu_token");
+    localStorage.removeItem("clu_user");
+    localStorage.removeItem("clu_admission");
+    sessionStorage.removeItem("clu_token");
+    sessionStorage.removeItem("clu_user");
+    router.push("/login");
   }
 };
+
+const handleOutsideClick = (e: MouseEvent) => {
+  if (menuOpen.value && menuRef.value && !menuRef.value.contains(e.target as Node)) {
+    menuOpen.value = false;
+  }
+};
+
+const handleKeydown = (e: KeyboardEvent) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    searchInputRef.value?.focus();
+  }
+};
+
+onMounted(() => {
+  document.addEventListener("click", handleOutsideClick);
+  window.addEventListener("keydown", handleKeydown);
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener("click", handleOutsideClick);
+  window.removeEventListener("keydown", handleKeydown);
+});
 </script>
 
 <template>
   <div class="student-shell">
     <header class="student-header">
       <div class="header-inner">
+        <!-- Top Row -->
         <div class="top-row">
-          <div class="brand">
-            <div class="logo-circle">CLU</div>
-            <span class="uni-title">
-              {{ lang === 'EN' ? 'Chenla University' : 'សាកលវិទ្យាល័យ ចេនឡា' }}
-            </span>
-          </div>
+          <router-link to="/student/courses" class="brand">
+            <div class="brand-crest">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M12 3L4 6.5V11.8C4 16.5 7.4 20.6 12 22C16.6 20.6 20 16.5 20 11.8V6.5L12 3Z"
+                  stroke="#F0C05A"
+                  stroke-width="1.8"
+                  fill="rgba(240,192,90,0.16)"
+                />
+                <path
+                  d="M12 8V16M9 11H15"
+                  stroke="#F0C05A"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                />
+              </svg>
+            </div>
+            <div class="brand-meta">
+              <div class="brand-title-row">
+                <span class="uni-title">
+                  {{ lang === "EN" ? "Chenla University" : "សាកលវិទ្យាល័យ ចេនឡា" }}
+                </span>
+                <span class="portal-badge">
+                  {{ lang === "EN" ? "STUDENT PORTAL" : "ប្រព័ន្ធនិស្សិត" }}
+                </span>
+              </div>
+              <div class="term-sub">
+                {{
+                  lang === "EN"
+                    ? "Academic Year 2026–2027 · Phnom Penh Campus"
+                    : "ឆ្នាំសិក្សា ២០២៦–២០២៧ · សាខាភ្នំពេញ"
+                }}
+              </div>
+            </div>
+          </router-link>
 
+          <!-- Center Search Bar -->
+          <form class="search-box" @submit.prevent="handleSearch">
+            <svg class="search-ic" width="15" height="15" viewBox="0 0 24 24" fill="none">
+              <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8" />
+              <path
+                d="M20 20L16.5 16.5"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+              />
+            </svg>
+            <input
+              ref="searchInputRef"
+              v-model="searchQuery"
+              type="text"
+              :placeholder="
+                lang === 'EN'
+                  ? 'Search courses, schedule, fees...'
+                  : 'ស្វែងរកមុខវិជ្ជា កាលវិភាគ ថ្លៃសិក្សា...'
+              "
+            />
+          </form>
+
+          <!-- Right Actions -->
           <div class="top-actions">
-            <router-link to="/notifications" class="bell-btn" title="Notifications">
-              🔔 <span class="badge">2</span>
+            <router-link
+              v-if="user.user_role === 'admin'"
+              to="/admin/dashboard"
+              class="icon-btn admin-switch"
+            >
+              {{ lang === "EN" ? "Admin Panel" : "ផ្ទាំងរដ្ឋបាល" }}
             </router-link>
-            <button class="outline-btn" @click="lang = lang === 'EN' ? 'KM' : 'EN'">
-              EN / ខ្មែរ
+
+            <button
+              type="button"
+              class="icon-btn mobile-search-toggle"
+              :aria-label="lang === 'EN' ? 'Search' : 'ស្វែងរក'"
+              @click="mobileSearchOpen = !mobileSearchOpen"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8" />
+                <path d="M20 20L16.5 16.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+              </svg>
             </button>
-            <span class="user-name">{{ user.user_name || 'Sok Dara' }}</span>
-            <button class="outline-btn" @click="signOut">Sign out</button>
+
+            <button
+              type="button"
+              class="icon-btn"
+              :title="lang === 'EN' ? 'Switch to Khmer' : 'Switch to English'"
+              @click="toggleLanguage"
+            >
+              {{ lang === "EN" ? "ខ្មែរ" : "EN" }}
+            </button>
+
+            <div ref="menuRef" class="user-menu-wrap">
+              <button
+                type="button"
+                class="user-chip"
+                @click="menuOpen = !menuOpen"
+              >
+                <span class="avatar-circle">{{ initials }}</span>
+                <span class="user-info">
+                  <span class="user-name">{{ displayName }}</span>
+                  <span class="user-email">{{ displayEmail }}</span>
+                </span>
+                <span class="caret" aria-hidden="true">▾</span>
+              </button>
+
+              <div v-if="menuOpen" class="user-dropdown">
+                <router-link
+                  to="/student/profile"
+                  class="dropdown-item"
+                  @click="menuOpen = false"
+                >
+                  {{ lang === "EN" ? "My Profile" : "ប្រវត្តិរូប" }}
+                </router-link>
+                <router-link
+                  to="/student/application"
+                  class="dropdown-item"
+                  @click="menuOpen = false"
+                >
+                  {{ lang === "EN" ? "My Application" : "ពាក្យស្នើសុំ" }}
+                </router-link>
+                <button type="button" class="dropdown-item danger" @click="signOut">
+                  {{ lang === "EN" ? "Sign Out" : "ចាកចេញ" }}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
+        <form
+          v-if="mobileSearchOpen"
+          class="mobile-search-bar"
+          @submit.prevent="handleSearch"
+        >
+          <input
+            v-model="searchQuery"
+            type="text"
+            :placeholder="
+              lang === 'EN'
+                ? 'Search courses, schedule, fees...'
+                : 'ស្វែងរកមុខវិជ្ជា កាលវិភាគ ថ្លៃសិក្សា...'
+            "
+          />
+          <button type="submit">
+            {{ lang === "EN" ? "Go" : "ស្វែងរក" }}
+          </button>
+        </form>
+
+        <div class="header-divider"></div>
+
+        <!-- Bottom Navigation Row -->
         <nav class="tab-bar">
           <router-link
             v-for="tab in tabs"
             :key="tab.to"
             :to="tab.to"
+            class="tab-link"
             active-class="active-tab"
           >
-            {{ tab.label }}
+            {{ lang === "EN" ? tab.en : tab.km }}
           </router-link>
         </nav>
       </div>
+      <div class="gold-accent"></div>
     </header>
-
-    <div class="gold-line"></div>
 
     <main class="page-wrap">
       <router-view />
     </main>
+
+    <Footer />
+
+    <!-- Mobile App-Style Bottom Navigation Bar -->
+    <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
+      <router-link
+        v-for="item in mobileNav"
+        :key="item.to"
+        :to="item.to"
+        class="bottom-item"
+        active-class="active"
+      >
+        <svg v-if="item.icon === 'book'" width="19" height="19" viewBox="0 0 24 24" fill="none">
+          <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H12V20H6.5A2.5 2.5 0 0 0 4 22V5.5Z" stroke="currentColor" stroke-width="1.7" />
+          <path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H12V20H17.5A2.5 2.5 0 0 1 20 22V5.5Z" stroke="currentColor" stroke-width="1.7" />
+        </svg>
+        <svg v-else-if="item.icon === 'calendar'" width="19" height="19" viewBox="0 0 24 24" fill="none">
+          <rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.7" />
+          <path d="M3 10H21M8 3V6M16 3V6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+        </svg>
+        <svg v-else-if="item.icon === 'list'" width="19" height="19" viewBox="0 0 24 24" fill="none">
+          <rect x="4" y="3" width="16" height="18" rx="2" stroke="currentColor" stroke-width="1.7" />
+          <path d="M8 8H16M8 12H16M8 16H12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+        </svg>
+        <svg v-else-if="item.icon === 'wallet'" width="19" height="19" viewBox="0 0 24 24" fill="none">
+          <rect x="3" y="6" width="18" height="13" rx="2" stroke="currentColor" stroke-width="1.7" />
+          <path d="M3 10H21" stroke="currentColor" stroke-width="1.7" />
+        </svg>
+        <svg v-else width="19" height="19" viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.7" />
+          <path d="M5 20C6.4 16.8 9 15 12 15C15 15 17.6 16.8 19 20" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+        </svg>
+        <span>{{ lang === "EN" ? item.en : item.km }}</span>
+      </router-link>
+    </nav>
   </div>
 </template>
 
 <style scoped>
 .student-shell {
   min-height: 100vh;
-  background: #f5f2ec;
-  font-family: 'Kantumruy Pro', 'Inter', system-ui, sans-serif;
+  display: flex;
+  flex-direction: column;
+  background: #f6f4ef;
+  font-family: "Inter", "Kantumruy Pro", system-ui, sans-serif;
+  color: #1f1a17;
 }
+
 .student-header {
-  background: linear-gradient(90deg, #6d150c 0%, #8c2316 55%, #6d150c 100%);
-  color: #fff;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: linear-gradient(90deg, #4b1013 0%, #63161a 52%, #4b1013 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 16px rgba(45, 10, 12, 0.16);
 }
+
 .header-inner {
-  max-width: 1120px;
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 0 24px;
+  padding: 0.75rem 1.5rem 0.65rem;
 }
+
 .top-row {
-  height: 76px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 1.25rem;
 }
+
 .brand {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 0.7rem;
+  text-decoration: none;
+  color: #ffffff;
+  flex-shrink: 0;
 }
-.logo-circle {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: #f5f2ec;
-  color: #782714;
-  border: 2px solid #d9a826;
+
+.brand-crest {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(240, 192, 90, 0.45);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 800;
-  font-size: 12px;
 }
+
+.brand-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .uni-title {
-  font-weight: 700;
-  font-size: 18px;
+  font-weight: 800;
+  font-size: 1rem;
+  letter-spacing: -0.01em;
 }
+
+.portal-badge {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #f0c05a;
+  background: rgba(240, 192, 90, 0.14);
+  border: 1px solid rgba(240, 192, 90, 0.35);
+  border-radius: 999px;
+  padding: 0.14rem 0.5rem;
+}
+
+.term-sub {
+  font-size: 0.7rem;
+  color: rgba(255, 255, 255, 0.68);
+  margin-top: 2px;
+}
+
+.search-box {
+  flex: 1;
+  max-width: 370px;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-ic {
+  position: absolute;
+  left: 0.85rem;
+  color: rgba(240, 192, 90, 0.75);
+  pointer-events: none;
+}
+
+.search-box input {
+  width: 100%;
+  height: 38px;
+  padding: 0 0.9rem 0 2.3rem;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(0, 0, 0, 0.22);
+  color: #ffffff;
+  font-size: 0.8rem;
+  outline: none;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.search-box input::placeholder {
+  color: rgba(255, 255, 255, 0.58);
+}
+
+.search-box input:focus {
+  border-color: rgba(240, 192, 90, 0.55);
+  background: rgba(0, 0, 0, 0.32);
+}
+
 .top-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 0.5rem;
+  flex-shrink: 0;
 }
-.bell-btn {
-  position: relative;
-  color: #fff;
-  text-decoration: none;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  border-radius: 8px;
-  padding: 7px 11px;
-  font-size: 14px;
-}
-.badge {
-  position: absolute;
-  top: -6px;
-  right: -6px;
-  background: #d9a826;
-  color: #2b140c;
-  font-size: 11px;
+
+.icon-btn {
+  min-width: 36px;
+  height: 36px;
+  padding: 0 0.6rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: 0.74rem;
   font-weight: 700;
-  width: 18px;
-  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.icon-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.admin-switch {
+  background: rgba(240, 192, 90, 0.2);
+  border-color: rgba(240, 192, 90, 0.5);
+  color: #f0c05a;
+}
+
+.user-menu-wrap {
+  position: relative;
+}
+
+.user-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  padding: 0.22rem 0.8rem 0.22rem 0.28rem;
+  color: #ffffff;
+  cursor: pointer;
+  text-align: left;
+}
+
+.user-chip:hover {
+  background: rgba(0, 0, 0, 0.34);
+}
+
+.avatar-circle {
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
+  background: #f3c499;
+  color: #4b1013;
+  font-size: 0.74rem;
+  font-weight: 800;
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.outline-btn {
-  border: 1px solid rgba(255, 255, 255, 0.4);
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
+
+.user-info {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.user-name {
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.user-email {
+  font-size: 0.65rem;
+  color: rgba(255, 255, 255, 0.68);
+}
+
+.caret {
+  font-size: 0.7rem;
+  color: rgba(255, 255, 255, 0.75);
+  margin-left: 2px;
+}
+
+.user-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 190px;
+  background: #ffffff;
+  border: 1px solid #e6dfd5;
+  border-radius: 12px;
+  padding: 0.35rem;
+  box-shadow: 0 12px 28px rgba(34, 24, 20, 0.16);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+}
+
+.dropdown-item {
+  width: 100%;
+  text-align: left;
+  padding: 0.55rem 0.75rem;
   border-radius: 8px;
-  padding: 8px 14px;
-  font-size: 13px;
+  border: none;
+  background: transparent;
+  color: #292524;
+  font-size: 0.82rem;
   font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
 }
-.user-name {
-  font-size: 14px;
-  font-weight: 500;
+
+.dropdown-item:hover {
+  background: #f6f4ef;
 }
+
+.dropdown-item.danger {
+  color: #b91c1c;
+}
+
+.header-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.1);
+  margin: 0.75rem 0 0.6rem;
+}
+
 .tab-bar {
   display: flex;
-  gap: 8px;
+  align-items: center;
+  gap: 0.35rem;
   overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
-.tab-bar a {
-  color: rgba(255, 255, 255, 0.88);
+
+.tab-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.mobile-search-toggle {
+  display: none;
+}
+
+.mobile-search-bar {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.7rem;
+}
+
+.mobile-search-bar input {
+  flex: 1;
+  height: 38px;
+  padding: 0 0.9rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.25);
+  color: #ffffff;
+  font-size: 0.84rem;
+  outline: none;
+}
+
+.mobile-search-bar input::placeholder {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.mobile-search-bar button {
+  height: 38px;
+  padding: 0 1rem;
+  border-radius: 10px;
+  border: none;
+  background: #f0c05a;
+  color: #3d0e11;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mobile-bottom-nav {
+  display: none;
+}
+
+.tab-link {
+  color: rgba(255, 255, 255, 0.86);
   text-decoration: none;
-  padding: 10px 16px;
-  font-size: 14px;
+  padding: 0.48rem 0.95rem;
+  font-size: 0.8rem;
   font-weight: 600;
-  border-radius: 8px 8px 0 0;
+  border-radius: 9px;
   white-space: nowrap;
+  transition: background-color 0.15s, color 0.15s;
 }
-.tab-bar a.active-tab {
+
+.tab-link:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.tab-link.active-tab {
   background: #ffffff;
-  color: #8c2316;
+  color: #5a1417;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
 }
-.gold-line {
-  height: 4px;
-  background: #d9a826;
+
+.gold-accent {
+  height: 3px;
+  background: linear-gradient(90deg, #b88728 0%, #f0c05a 50%, #b88728 100%);
 }
+
 .page-wrap {
-  max-width: 1120px;
+  flex: 1;
+  width: 100%;
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 24px 24px 60px;
+  padding: 1.5rem 1.5rem 3rem;
+}
+
+@media (max-width: 1024px) {
+  .header-inner {
+    padding: 0.7rem 1rem 0.6rem;
+  }
+  .search-box {
+    max-width: 260px;
+  }
+  .page-wrap {
+    padding: 1.25rem 1rem 2.5rem;
+  }
+}
+
+@media (max-width: 920px) {
+  .search-box {
+    display: none;
+  }
+  .mobile-search-toggle {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 680px) {
+  .user-info,
+  .portal-badge,
+  .term-sub,
+  .caret {
+    display: none;
+  }
+  .uni-title {
+    font-size: 0.94rem;
+  }
+  .user-chip {
+    padding: 0.2rem;
+  }
+  .page-wrap {
+    padding: 1rem 0.9rem 5.5rem;
+  }
+  .mobile-bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 55;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(12px);
+    border-top: 1px solid #e6dfd5;
+    padding: 0.45rem 0.25rem calc(0.45rem + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -6px 20px rgba(34, 24, 20, 0.08);
+  }
+  .bottom-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+    color: #78716c;
+    text-decoration: none;
+    font-size: 0.66rem;
+    font-weight: 600;
+    padding: 0.25rem 0;
+    border-radius: 10px;
+  }
+  .bottom-item.active {
+    color: #6c181b;
+    font-weight: 800;
+  }
 }
 </style>

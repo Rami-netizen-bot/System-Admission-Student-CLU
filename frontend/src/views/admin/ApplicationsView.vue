@@ -112,7 +112,8 @@ const loadData = async () => {
       api.get('/departments').catch(() => ({ data: { data: [] } })),
     ]);
 
-    const rawApps = appRes.data.data || appRes.data || [];
+    const rawApps =
+      appRes.data?.data?.data || appRes.data?.data || appRes.data || [];
     rows.value = Array.isArray(rawApps) ? rawApps.map(normalizeRow) : [];
 
     const apiDepts = (deptRes.data.data || [])

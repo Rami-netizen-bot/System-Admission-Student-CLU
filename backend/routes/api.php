@@ -1,13 +1,8 @@
-
-
-```php
 <?php
 
 use App\Http\Controllers\Api\AdminManagementController;
 use App\Http\Controllers\Api\ApplicationController;
 use App\Http\Controllers\Api\CatalogController;
-use App\Http\Controllers\Api\EnrollmentController;
-use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -37,6 +32,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/courses/{id}', [CatalogController::class, 'destroyCourse']);
 
     // ពាក្យស្នើសុំ ឯកសារ និងប្រវត្តិ
+    Route::get('/my-application', [ApplicationController::class, 'myApplication']);
     Route::get('/applications', [ApplicationController::class, 'index']);
     Route::get('/applications/{id}', [ApplicationController::class, 'show']);
     Route::put('/applications/{id}', [ApplicationController::class, 'update']);
@@ -45,16 +41,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/applications/{id}/documents', [ApplicationController::class, 'uploadDocument']);
     Route::patch('/documents/{id}/verify', [ApplicationController::class, 'verifyDocument']);
     Route::get('/applications/{id}/history', [ApplicationController::class, 'history']);
-
-    // ការចុះឈ្មោះរៀនមុខវិជ្ជា
-    Route::post('/enrollments', [EnrollmentController::class, 'enroll']);
-    Route::delete('/enrollments/{id}', [EnrollmentController::class, 'drop']);
-    Route::get('/students/{id}/enrollments', [EnrollmentController::class, 'studentEnrollments']);
-
-    // ការជូនដំណឹង
-    Route::get('/notifications', [NotificationController::class, 'index']);
-    Route::patch('/notifications/{id}/read', [NotificationController::class, 'markRead']);
-    Route::put('/notification-settings', [NotificationController::class, 'updateSettings']);
 
     // និស្សិត និងសេចក្តីជូនដំណឹង (Admin Students & Announcements)
     Route::get('/students', [AdminManagementController::class, 'students']);
@@ -88,7 +74,6 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/instructors', [AdminManagementController::class, 'instructors']);
     Route::post('/instructors', [AdminManagementController::class, 'storeInstructor']);
-    Route::put('/instructors/{id}', [AdminManagementController::class, 'updateInstructor']);
     Route::delete('/instructors/{id}', [AdminManagementController::class, 'destroyInstructor']);
 
     Route::get('/classrooms', [AdminManagementController::class, 'classrooms']);
@@ -98,7 +83,6 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/course-schedules', [AdminManagementController::class, 'schedules']);
     Route::post('/course-schedules', [AdminManagementController::class, 'storeSchedule']);
-    Route::put('/course-schedules/{id}', [AdminManagementController::class, 'updateSchedule']);
     Route::delete('/course-schedules/{id}', [AdminManagementController::class, 'destroySchedule']);
 
     Route::put('/site-settings', [AdminManagementController::class, 'saveSiteSettings']);

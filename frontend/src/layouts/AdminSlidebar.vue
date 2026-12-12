@@ -4,18 +4,12 @@ import { inject, ref, type Ref } from 'vue';
 const lang = inject<Ref<'EN' | 'KM'>>('lang', ref('EN'));
 
 const menuItems = [
+  { to: '/admin/dashboard', en: 'Dashboard', km: 'ផ្ទាំងគ្រប់គ្រង' },
   { to: '/admin/overview', en: 'Overview', km: 'ទិដ្ឋភាពទូទៅ' },
   { to: '/admin/applications', en: 'Applications', km: 'ពាក្យស្នើសុំ' },
   { to: '/admin/courses', en: 'Courses', km: 'មុខវិជ្ជា' },
-  { to: '/admin/students', en: 'Students', km: 'និស្សិត' },
   { to: '/admin/requests', en: 'Requests', km: 'សំណើរដ្ឋបាល' },
   { to: '/admin/schedules', en: 'Schedules', km: 'កាលវិភាគ' },
-  { to: '/admin/instructors', en: 'Instructors', km: 'សាស្ត្រាចារ្យ' },
-  { to: '/admin/departments', en: 'Departments', km: 'មហាវិទ្យាល័យ' },
-  { to: '/admin/programs', en: 'Programs', km: 'ជំនាញសិក្សា' },
-  { to: '/admin/semesters', en: 'Semesters', km: 'ឆមាសសិក្សា' },
-  { to: '/admin/classrooms', en: 'Classrooms', km: 'បន្ទប់រៀន' },
-  { to: '/admin/users', en: 'Users', km: 'អ្នកប្រើប្រាស់' },
   { to: '/admin/reports', en: 'Reports', km: 'របាយការណ៍' },
   { to: '/admin/settings', en: 'Settings', km: 'ការកំណត់' },
 ];
@@ -75,11 +69,23 @@ const menuItems = [
   .admin-sidebar {
     flex-direction: row;
     overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
     border-right: 0;
     border-bottom: 1px solid #e3d9d4;
+    padding: 10px 12px;
+    gap: 6px;
+  }
+  .admin-sidebar::-webkit-scrollbar {
+    display: none;
   }
   .admin-sidebar a {
     white-space: nowrap;
+    padding: 8px 14px;
+    font-size: 13.5px;
+  }
+  .admin-sidebar a.active::before {
+    display: none;
   }
 }
 </style>

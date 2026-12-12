@@ -14,5 +14,4 @@ class Student extends Model
     public function user() { return $this->belongsTo(User::class, 'user_id', 'user_id'); }
     public function program() { return $this->belongsTo(Program::class); }
     public function admission() { return $this->belongsTo(Admission::class); }
-    public function enrollments() { return $this->hasMany(Enrollment::class); }
 }

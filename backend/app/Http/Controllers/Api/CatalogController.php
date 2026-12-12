@@ -41,10 +41,7 @@ class CatalogController extends Controller
 
     public function courses(Request $request)
     {
-        $query = Course::with(['department:id,code,name', 'instructor:id,name', 'schedules'])
-            ->withCount([
-                'enrollments as enrolled_count' => fn ($q) => $q->whereIn('status', ['enrolled', 'registered']),
-            ]);
+        $query = Course::with(['department:id,code,name', 'instructor:id,name', 'schedules']);
 
         if ($request->filled('status')) {
             $query->where('status', $request->status);

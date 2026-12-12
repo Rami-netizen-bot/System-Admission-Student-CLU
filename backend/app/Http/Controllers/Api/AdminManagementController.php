@@ -8,7 +8,6 @@ use App\Models\Classroom;
 use App\Models\CourseSchedule;
 use App\Models\Department;
 use App\Models\Instructor;
-use App\Models\Notification;
 use App\Models\Program;
 use App\Models\Semester;
 use App\Models\SiteSetting;
@@ -194,22 +193,8 @@ class AdminManagementController extends Controller
     // ---- 4. Instructors ----
     public function instructors()
     {
-        $relations = ['department:id,code,name'];
-        if (method_exists(Instructor::class, 'program')) {
-            $relations[] = 'program:id,name,degree_level';
-        }
-        if (method_exists(Instructor::class, 'semester')) {
-            $relations[] = 'semester:id,name';
-        }
-        if (method_exists(Instructor::class, 'classroom')) {
-            $relations[] = 'classroom:id,building,room_number';
-        }
-        if (method_exists(Instructor::class, 'courses')) {
-            $relations[] = 'courses.schedules.classroom:id,room_number';
-        }
-
         return response()->json([
-            'data' => Instructor::with($relations)->latest()->get(),
+            'data' => Instructor::with('department:id,code,name')->latest()->get(),
         ]);
     }
 
@@ -221,43 +206,8 @@ class AdminManagementController extends Controller
             'name'          => 'required|string|max:100',
             'email'         => 'nullable|email|max:120|unique:instructors,email',
             'phone'         => 'nullable|string|max:20',
-            'program_id'    => 'nullable|exists:programs,id',
-            'semester_id'   => 'nullable|exists:semesters,id',
-            'classroom_id'  => 'nullable|exists:classrooms,id',
         ]);
-
-        foreach (['program_id', 'semester_id', 'classroom_id'] as $col) {
-            if (!Schema::hasColumn('instructors', $col)) {
-                unset($data[$col]);
-            }
-        }
-
         return response()->json(['data' => Instructor::create($data)], 201);
-    }
-
-    public function updateInstructor(Request $request, int $id)
-    {
-        $this->checkAdmin($request);
-        $instructor = Instructor::findOrFail($id);
-        $data = $request->validate([
-            'department_id' => 'required|exists:departments,id',
-            'name'          => 'required|string|max:100',
-            'email'         => 'nullable|email|max:120|unique:instructors,email,' . $id,
-            'phone'         => 'nullable|string|max:20',
-            'program_id'    => 'nullable|exists:programs,id',
-            'semester_id'   => 'nullable|exists:semesters,id',
-            'classroom_id'  => 'nullable|exists:classrooms,id',
-        ]);
-
-        foreach (['program_id', 'semester_id', 'classroom_id'] as $col) {
-            if (!Schema::hasColumn('instructors', $col)) {
-                unset($data[$col]);
-            }
-        }
-
-        $instructor->update($data);
-
-        return response()->json(['data' => $instructor]);
     }
 
     public function destroyInstructor(Request $request, int $id)
@@ -311,7 +261,7 @@ class AdminManagementController extends Controller
     public function schedules()
     {
         return response()->json([
-            'data' => CourseSchedule::with(['course:id,code,title,semester_id,department_id,instructor_id', 'classroom:id,building,room_number'])->get(),
+            'data' => CourseSchedule::with(['course:id,code,title', 'classroom:id,building,room_number'])->get(),
         ]);
     }
 
@@ -321,69 +271,15 @@ class AdminManagementController extends Controller
         $data = $request->validate([
             'course_id'    => 'required|exists:courses,id',
             'classroom_id' => 'required|exists:classrooms,id',
-            'day_of_week'  => 'nullable|integer|min:1|max:7',
-            'days'         => 'nullable|array|min:1',
-            'days.*'       => 'integer|min:1|max:7',
-            'start_time'   => 'required',
-            'end_time'     => 'required|after:start_time',
-            'group_name'   => 'nullable|string|max:100',
-            'force'        => 'nullable|boolean',
-        ]);
-
-        $targetDays = !empty($data['days'])
-            ? $data['days']
-            : [($data['day_of_week'] ?? 1)];
-
-        // ការពារការជាន់ម៉ោងបន្ទប់រៀនតែមួយ (Room Conflict Check)
-        if (empty($data['force'])) {
-            $conflict = CourseSchedule::where('classroom_id', $data['classroom_id'])
-                ->whereIn('day_of_week', $targetDays)
-                ->where('start_time', '<', $data['end_time'])
-                ->where('end_time', '>', $data['start_time'])
-                ->exists();
-
-            if ($conflict) {
-                return response()->json(['error' => 'បន្ទប់រៀននេះមានថ្នាក់រៀនជាន់ម៉ោងគ្នាហើយ'], 409);
-            }
-        }
-
-        $hasGroupCol = Schema::hasColumn('course_schedules', 'group_name');
-        $created = [];
-
-        foreach ($targetDays as $day) {
-            $payload = [
-                'course_id'    => $data['course_id'],
-                'classroom_id' => $data['classroom_id'],
-                'day_of_week'  => $day,
-                'start_time'   => $data['start_time'],
-                'end_time'     => $data['end_time'],
-            ];
-
-            if ($hasGroupCol && !empty($data['group_name'])) {
-                $payload['group_name'] = $data['group_name'];
-            }
-
-            $created[] = CourseSchedule::create($payload);
-        }
-
-        return response()->json(['data' => $created], 201);
-    }
-
-    public function updateSchedule(Request $request, int $id)
-    {
-        $this->checkAdmin($request);
-        $schedule = CourseSchedule::findOrFail($id);
-        $data = $request->validate([
-            'course_id'    => 'required|exists:courses,id',
-            'classroom_id' => 'required|exists:classrooms,id',
+            'degree_level' => 'nullable|in:bachelor,associate,master',
             'day_of_week'  => 'required|integer|min:1|max:7',
             'start_time'   => 'required',
             'end_time'     => 'required|after:start_time',
-            'group_name'   => 'nullable|string|max:100',
         ]);
+        $data['degree_level'] = $data['degree_level'] ?? 'bachelor';
 
-        $conflict = CourseSchedule::where('id', '!=', $id)
-            ->where('classroom_id', $data['classroom_id'])
+        // ការពារការជាន់ម៉ោងបន្ទប់រៀនតែមួយ (Room Conflict Check)
+        $conflict = CourseSchedule::where('classroom_id', $data['classroom_id'])
             ->where('day_of_week', $data['day_of_week'])
             ->where('start_time', '<', $data['end_time'])
             ->where('end_time', '>', $data['start_time'])
@@ -393,13 +289,7 @@ class AdminManagementController extends Controller
             return response()->json(['error' => 'បន្ទប់រៀននេះមានថ្នាក់រៀនជាន់ម៉ោងគ្នាហើយ'], 409);
         }
 
-        if (!Schema::hasColumn('course_schedules', 'group_name')) {
-            unset($data['group_name']);
-        }
-
-        $schedule->update($data);
-
-        return response()->json(['data' => $schedule]);
+        return response()->json(['data' => CourseSchedule::create($data)], 201);
     }
 
     public function destroySchedule(Request $request, int $id)
@@ -431,22 +321,22 @@ class AdminManagementController extends Controller
         $this->checkAdmin($request);
         $data = $request->validate([
             'name_en'           => 'sometimes|required|string|max:150',
-            'name_km'           => 'nullable|string|max:150',
+            'name_km'           => 'sometimes|required|string|max:150',
             'contact_email'     => 'nullable|email|max:120',
-            'phone'             => 'nullable|string|max:30',
-            'academic_year'     => 'sometimes|required|string|max:20',
+            'phone'             => 'nullable|string|max:20',
+            'academic_year'     => 'sometimes|required|string|max:10',
             'default_language'  => 'sometimes|required|in:en,km',
-            'logo_url'          => 'nullable|string',
-            'login_banner_url'  => 'nullable|string',
+            'logo_url'          => 'nullable|string|max:255',
             'applications_open' => 'sometimes|boolean',
             'registration_open' => 'sometimes|boolean',
         ]);
 
         // ការពារករណី Column ថ្មីមិនទាន់មានក្នុង DB
-        foreach (['login_banner_url', 'applications_open', 'registration_open'] as $col) {
-            if (!Schema::hasColumn('site_settings', $col)) {
-                unset($data[$col]);
-            }
+        if (!Schema::hasColumn('site_settings', 'applications_open')) {
+            unset($data['applications_open']);
+        }
+        if (!Schema::hasColumn('site_settings', 'registration_open')) {
+            unset($data['registration_open']);
         }
 
         $setting = SiteSetting::first();
@@ -469,14 +359,10 @@ class AdminManagementController extends Controller
     {
         $this->checkAdmin($request);
 
-        $students = Student::with(['program.department', 'enrollments.course'])
+        $students = Student::with(['program.department'])
             ->orderByDesc('id')
             ->get()
             ->map(function ($student) {
-                $credits = $student->enrollments
-                    ->whereIn('status', ['enrolled', 'registered'])
-                    ->sum(fn ($e) => $e->course?->credits ?? 0);
-
                 return [
                     'id'              => $student->id,
                     'user_id'         => $student->user_id,
@@ -486,7 +372,7 @@ class AdminManagementController extends Controller
                     'full_name'       => trim(($student->first_name ?? '') . ' ' . ($student->last_name ?? '')),
                     'phone'           => $student->phone,
                     'status'          => $student->status ?? 'active',
-                    'credits'         => $credits,
+                    'credits'         => 0,
                     'department_name' => $student->program?->department?->name
                         ?? $student->program?->name
                         ?? 'General',
@@ -495,74 +381,6 @@ class AdminManagementController extends Controller
 
         return response()->json(['data' => $students]);
     }
-
-    public function updateStudentStatus(Request $request, int $id)
-    {
-        $this->checkAdmin($request);
-
-        $data = $request->validate([
-            'status' => 'required|in:active,suspended,graduated,dropped',
-        ]);
-
-        $student = Student::findOrFail($id);
-        if (Schema::hasColumn('students', 'status')) {
-            $student->update(['status' => $data['status']]);
-        }
-
-        return response()->json([
-            'message' => 'កែប្រែស្ថានភាពនិស្សិតជោគជ័យ',
-            'data'    => $student,
-        ]);
-    }
-
-    public function sendAnnouncement(Request $request)
-    {
-        $this->checkAdmin($request);
-
-        $data = $request->validate([
-            'audience' => 'required|string',
-            'message'  => 'required|string|max:2000',
-        ]);
-
-        $query = Student::query()->whereNotNull('user_id');
-
-        if ($data['audience'] === 'active' && Schema::hasColumn('students', 'status')) {
-            $query->where('status', 'active');
-        } elseif ($data['audience'] === 'suspended' && Schema::hasColumn('students', 'status')) {
-            $query->where('status', 'suspended');
-        } elseif ($data['audience'] === 'not_enrolled') {
-            $query->whereDoesntHave('enrollments');
-        } elseif (str_starts_with($data['audience'], 'dept:')) {
-            $deptId = (int) substr($data['audience'], 5);
-            $query->whereHas('program', fn ($q) => $q->where('department_id', $deptId));
-        }
-
-        $userIds = $query->pluck('user_id')->unique();
-        $bodyCol = Schema::hasColumn('notifications', 'body_text') ? 'body_text' : 'message';
-
-        foreach ($userIds as $userId) {
-            $payload = [
-                'user_id' => $userId,
-                'title'   => 'University Announcement',
-                $bodyCol  => $data['message'],
-            ];
-
-            if (Schema::hasColumn('notifications', 'status')) {
-                $payload['status'] = 'sent';
-            }
-            if (Schema::hasColumn('notifications', 'is_read')) {
-                $payload['is_read'] = false;
-            }
-
-            Notification::create($payload);
-        }
-
-        return response()->json([
-            'message' => 'ផ្ញើសេចក្តីជូនដំណឹងជោគជ័យ',
-            'sent_to' => $userIds->count(),
-        ], 201);
-    }
-
     // ---- 9. Users (Accounts, Roles & Credit Limits) ----
     public function users(Request $request)
     {
@@ -650,6 +468,55 @@ class AdminManagementController extends Controller
 
         return response()->json(['message' => 'លុបគណនីអ្នកប្រើប្រាស់ជោគជ័យ']);
     }
+
+    public function updateStudentStatus(Request $request, int $id)
+    {
+        $this->checkAdmin($request);
+
+        $data = $request->validate([
+            'status' => 'required|in:active,suspended,graduated,dropped',
+        ]);
+
+        $student = Student::findOrFail($id);
+        if (Schema::hasColumn('students', 'status')) {
+            $student->update(['status' => $data['status']]);
+        }
+
+        return response()->json([
+            'message' => 'កែប្រែស្ថានភាពនិស្សិតជោគជ័យ',
+            'data'    => $student,
+        ]);
+    }
+
+    public function sendAnnouncement(Request $request)
+    {
+        $this->checkAdmin($request);
+
+        $data = $request->validate([
+            'audience' => 'required|string',
+            'message'  => 'required|string|max:2000',
+        ]);
+
+        $query = Student::query()->whereNotNull('user_id');
+
+        if ($data['audience'] === 'active' && Schema::hasColumn('students', 'status')) {
+            $query->where('status', 'active');
+        } elseif ($data['audience'] === 'suspended' && Schema::hasColumn('students', 'status')) {
+            $query->where('status', 'suspended');
+        } elseif (str_starts_with($data['audience'], 'dept:')) {
+            $deptId = (int) substr($data['audience'], 5);
+            $query->whereHas('program', fn ($q) => $q->where('department_id', $deptId));
+        }
+
+        $userIds = $query->pluck('user_id')->unique();
+
+        return response()->json([
+            'message' => 'ផ្ញើសេចក្តីជូនដំណឹងជោគជ័យ',
+            'sent_to' => $userIds->count(),
+        ], 201);
+    }
 }
+
+
 
 
