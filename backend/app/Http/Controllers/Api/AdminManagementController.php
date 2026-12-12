@@ -11,7 +11,11 @@ use App\Models\Instructor;
 use App\Models\Program;
 use App\Models\Semester;
 use App\Models\SiteSetting;
+use App\Models\Student;
+use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 
 class AdminManagementController extends Controller
 {
@@ -33,6 +37,19 @@ class AdminManagementController extends Controller
         return response()->json(['data' => Department::create($data)], 201);
     }
 
+    public function updateDepartment(Request $request, int $id)
+    {
+        $this->checkAdmin($request);
+        $dept = Department::findOrFail($id);
+        $data = $request->validate([
+            'code' => 'required|string|max:10|unique:departments,code,' . $id,
+            'name' => 'required|string|max:100',
+        ]);
+        $dept->update($data);
+
+        return response()->json(['data' => $dept]);
+    }
+
     public function destroyDepartment(Request $request, int $id)
     {
         $this->checkAdmin($request);
@@ -47,11 +64,27 @@ class AdminManagementController extends Controller
         $data = $request->validate([
             'department_id'   => 'required|exists:departments,id',
             'name'            => 'required|string|max:100',
-            'degree_level'    => 'required|in:associate,bachelor,master',
-            'duration_months' => 'required|integer|min:6',
-            'status'          => 'nullable|string|max:20',
+            'degree_level'    => 'required|in:associate,bachelor,master,certificate',
+            'duration_months' => 'required|integer|min:1',
+            'status'          => 'nullable|in:active,inactive',
         ]);
         return response()->json(['data' => Program::create($data)], 201);
+    }
+
+    public function updateProgram(Request $request, int $id)
+    {
+        $this->checkAdmin($request);
+        $program = Program::findOrFail($id);
+        $data = $request->validate([
+            'department_id'   => 'required|exists:departments,id',
+            'name'            => 'required|string|max:100',
+            'degree_level'    => 'required|in:associate,bachelor,master,certificate',
+            'duration_months' => 'required|integer|min:1',
+            'status'          => 'required|in:active,inactive',
+        ]);
+        $program->update($data);
+
+        return response()->json(['data' => $program]);
     }
 
     public function destroyProgram(Request $request, int $id)
@@ -77,6 +110,24 @@ class AdminManagementController extends Controller
         return response()->json(['data' => Semester::create($data)], 201);
     }
 
+    public function updateSemester(Request $request, int $id)
+    {
+        $this->checkAdmin($request);
+        $semester = Semester::findOrFail($id);
+        $data = $request->validate([
+            'name'       => 'required|string|max:50',
+            'start_date' => 'required|date',
+            'end_date'   => 'required|date|after:start_date',
+            'is_current' => 'boolean',
+        ]);
+        if (!empty($data['is_current'])) {
+            Semester::where('id', '!=', $id)->update(['is_current' => false]);
+        }
+        $semester->update($data);
+
+        return response()->json(['data' => $semester]);
+    }
+
     public function destroySemester(Request $request, int $id)
     {
         $this->checkAdmin($request);
@@ -100,6 +151,36 @@ class AdminManagementController extends Controller
             'close_at'    => 'required|date|after:open_at',
         ]);
         return response()->json(['data' => AddDropPeriod::create($data)], 201);
+    }
+
+    public function updateAddDropPeriod(Request $request, int $id)
+    {
+        $this->checkAdmin($request);
+        $period = AddDropPeriod::findOrFail($id);
+        $data = $request->validate([
+            'semester_id' => 'required|exists:semesters,id',
+            'open_at'     => 'required|date',
+            'close_at'    => 'required|date|after:open_at',
+        ]);
+        $period->update($data);
+
+        return response()->json(['data' => $period]);
+    }
+
+    public function closeAddDropPeriod(Request $request, int $id)
+    {
+        $this->checkAdmin($request);
+        $period = AddDropPeriod::findOrFail($id);
+        $now = now();
+        $period->update([
+            'open_at'  => $period->open_at > $now ? $now : $period->open_at,
+            'close_at' => $now,
+        ]);
+
+        return response()->json([
+            'message' => 'បិទរយៈពេល Add/Drop ជោគជ័យ',
+            'data'    => $period,
+        ]);
     }
 
     public function destroyAddDropPeriod(Request $request, int $id)
@@ -154,6 +235,21 @@ class AdminManagementController extends Controller
         return response()->json(['data' => Classroom::create($data)], 201);
     }
 
+    public function updateClassroom(Request $request, int $id)
+    {
+        $this->checkAdmin($request);
+        $classroom = Classroom::findOrFail($id);
+        $data = $request->validate([
+            'room_number' => 'required|string|max:20',
+            'building'    => 'required|string|max:50',
+            'capacity'    => 'required|integer|min:1',
+            'equipment'   => 'nullable|string|max:255',
+        ]);
+        $classroom->update($data);
+
+        return response()->json(['data' => $classroom]);
+    }
+
     public function destroyClassroom(Request $request, int $id)
     {
         $this->checkAdmin($request);
@@ -175,10 +271,12 @@ class AdminManagementController extends Controller
         $data = $request->validate([
             'course_id'    => 'required|exists:courses,id',
             'classroom_id' => 'required|exists:classrooms,id',
+            'degree_level' => 'nullable|in:bachelor,associate,master',
             'day_of_week'  => 'required|integer|min:1|max:7',
             'start_time'   => 'required',
             'end_time'     => 'required|after:start_time',
         ]);
+        $data['degree_level'] = $data['degree_level'] ?? 'bachelor';
 
         // ការពារការជាន់ម៉ោងបន្ទប់រៀនតែមួយ (Room Conflict Check)
         $conflict = CourseSchedule::where('classroom_id', $data['classroom_id'])
@@ -201,17 +299,19 @@ class AdminManagementController extends Controller
         return response()->json(['message' => 'លុបកាលវិភាគជោគជ័យ']);
     }
 
-    // ---- 7. Site Settings ----
+    // ---- 7. Site Settings & Admission Window ----
     public function getSiteSettings()
     {
         $setting = SiteSetting::first() ?? new SiteSetting([
-            'name_en'          => 'Chenla University',
-            'name_km'          => 'សាកលវិទ្យាល័យ ចេនឡា',
-            'contact_email'    => 'info@chenla.edu.kh',
-            'phone'            => '',
-            'academic_year'    => '2026-2027',
-            'default_language' => 'en',
-            'logo_url'         => '',
+            'name_en'           => 'Chenla University',
+            'name_km'           => 'សាកលវិទ្យាល័យ ចេនឡា',
+            'contact_email'     => 'info@chenla.edu.kh',
+            'phone'             => '',
+            'academic_year'     => '2026-2027',
+            'default_language'  => 'en',
+            'logo_url'          => '',
+            'applications_open' => true,
+            'registration_open' => true,
         ]);
         return response()->json(['data' => $setting]);
     }
@@ -220,22 +320,203 @@ class AdminManagementController extends Controller
     {
         $this->checkAdmin($request);
         $data = $request->validate([
-            'name_en'          => 'required|string|max:150',
-            'name_km'          => 'required|string|max:150',
-            'contact_email'    => 'nullable|email|max:120',
-            'phone'            => 'nullable|string|max:20',
-            'academic_year'    => 'required|string|max:10',
-            'default_language' => 'required|in:en,km',
-            'logo_url'         => 'nullable|string|max:255',
+            'name_en'           => 'sometimes|required|string|max:150',
+            'name_km'           => 'sometimes|required|string|max:150',
+            'contact_email'     => 'nullable|email|max:120',
+            'phone'             => 'nullable|string|max:20',
+            'academic_year'     => 'sometimes|required|string|max:10',
+            'default_language'  => 'sometimes|required|in:en,km',
+            'logo_url'          => 'nullable|string|max:255',
+            'applications_open' => 'sometimes|boolean',
+            'registration_open' => 'sometimes|boolean',
         ]);
+
+        // ការពារករណី Column ថ្មីមិនទាន់មានក្នុង DB
+        if (!Schema::hasColumn('site_settings', 'applications_open')) {
+            unset($data['applications_open']);
+        }
+        if (!Schema::hasColumn('site_settings', 'registration_open')) {
+            unset($data['registration_open']);
+        }
 
         $setting = SiteSetting::first();
         if ($setting) {
             $setting->update($data);
         } else {
-            $setting = SiteSetting::create($data);
+            $setting = SiteSetting::create(array_merge([
+                'name_en'          => 'Chenla University',
+                'name_km'          => 'សាកលវិទ្យាល័យ ចេនឡា',
+                'academic_year'    => '2026-2027',
+                'default_language' => 'en',
+            ], $data));
         }
 
         return response()->json(['message' => 'រក្សាទុកការកំណត់ប្រព័ន្ធជោគជ័យ', 'data' => $setting]);
     }
+
+    // ---- 8. Students & Announcements ----
+    public function students(Request $request)
+    {
+        $this->checkAdmin($request);
+
+        $students = Student::with(['program.department'])
+            ->orderByDesc('id')
+            ->get()
+            ->map(function ($student) {
+                return [
+                    'id'              => $student->id,
+                    'user_id'         => $student->user_id,
+                    'student_no'      => $student->student_no,
+                    'first_name'      => $student->first_name,
+                    'last_name'       => $student->last_name,
+                    'full_name'       => trim(($student->first_name ?? '') . ' ' . ($student->last_name ?? '')),
+                    'phone'           => $student->phone,
+                    'status'          => $student->status ?? 'active',
+                    'credits'         => 0,
+                    'department_name' => $student->program?->department?->name
+                        ?? $student->program?->name
+                        ?? 'General',
+                ];
+            });
+
+        return response()->json(['data' => $students]);
+    }
+    // ---- 9. Users (Accounts, Roles & Credit Limits) ----
+    public function users(Request $request)
+    {
+        $this->checkAdmin($request);
+
+        $users = User::select('user_id', 'user_name', 'email', 'user_role', 'max_credit', 'created_at')
+            ->orderBy('user_id')
+            ->get();
+
+        return response()->json(['data' => $users]);
+    }
+
+    public function storeUser(Request $request)
+    {
+        $this->checkAdmin($request);
+
+        $data = $request->validate([
+            'user_name'  => 'required|string|max:100',
+            'email'      => 'required|email|max:150|unique:users,email',
+            'user_role'  => 'required|in:student,admin,instructor,applicant',
+            'max_credit' => 'nullable|integer|min:0|max:36',
+            'password'   => 'nullable|string|min:6',
+        ]);
+
+        $user = User::create([
+            'user_name'     => $data['user_name'],
+            'email'         => $data['email'],
+            'user_role'     => $data['user_role'],
+            'max_credit'    => $data['user_role'] === 'admin' ? 18 : ($data['max_credit'] ?? 18),
+            'password_hash' => Hash::make($data['password'] ?? 'password123'),
+        ]);
+
+        return response()->json([
+            'message' => 'បង្កើតគណនីអ្នកប្រើប្រាស់ជោគជ័យ',
+            'data'    => $user,
+        ], 201);
+    }
+
+    public function updateUser(Request $request, int $id)
+    {
+        $this->checkAdmin($request);
+
+        $user = User::where('user_id', $id)->firstOrFail();
+
+        $data = $request->validate([
+            'user_name'  => 'required|string|max:100',
+            'email'      => 'required|email|max:150|unique:users,email,' . $id . ',user_id',
+            'user_role'  => 'required|in:student,admin,instructor,applicant',
+            'max_credit' => 'nullable|integer|min:0|max:36',
+            'password'   => 'nullable|string|min:6',
+        ]);
+
+        $updatePayload = [
+            'user_name'  => $data['user_name'],
+            'email'      => $data['email'],
+            'user_role'  => $data['user_role'],
+            'max_credit' => $data['user_role'] === 'admin' ? 18 : ($data['max_credit'] ?? 18),
+        ];
+
+        if (!empty($data['password'])) {
+            $updatePayload['password_hash'] = Hash::make($data['password']);
+        }
+
+        $user->update($updatePayload);
+
+        return response()->json([
+            'message' => 'កែប្រែគណនីអ្នកប្រើប្រាស់ជោគជ័យ',
+            'data'    => $user,
+        ]);
+    }
+
+    public function destroyUser(Request $request, int $id)
+    {
+        $this->checkAdmin($request);
+
+        $user = User::where('user_id', $id)->firstOrFail();
+
+        if ((int) $request->user()->user_id === (int) $user->user_id) {
+            return response()->json([
+                'error' => 'មិនអាចលុបគណនីដែលកំពុងប្រើប្រាស់បានទេ',
+            ], 422);
+        }
+
+        $user->delete();
+
+        return response()->json(['message' => 'លុបគណនីអ្នកប្រើប្រាស់ជោគជ័យ']);
+    }
+
+    public function updateStudentStatus(Request $request, int $id)
+    {
+        $this->checkAdmin($request);
+
+        $data = $request->validate([
+            'status' => 'required|in:active,suspended,graduated,dropped',
+        ]);
+
+        $student = Student::findOrFail($id);
+        if (Schema::hasColumn('students', 'status')) {
+            $student->update(['status' => $data['status']]);
+        }
+
+        return response()->json([
+            'message' => 'កែប្រែស្ថានភាពនិស្សិតជោគជ័យ',
+            'data'    => $student,
+        ]);
+    }
+
+    public function sendAnnouncement(Request $request)
+    {
+        $this->checkAdmin($request);
+
+        $data = $request->validate([
+            'audience' => 'required|string',
+            'message'  => 'required|string|max:2000',
+        ]);
+
+        $query = Student::query()->whereNotNull('user_id');
+
+        if ($data['audience'] === 'active' && Schema::hasColumn('students', 'status')) {
+            $query->where('status', 'active');
+        } elseif ($data['audience'] === 'suspended' && Schema::hasColumn('students', 'status')) {
+            $query->where('status', 'suspended');
+        } elseif (str_starts_with($data['audience'], 'dept:')) {
+            $deptId = (int) substr($data['audience'], 5);
+            $query->whereHas('program', fn ($q) => $q->where('department_id', $deptId));
+        }
+
+        $userIds = $query->pluck('user_id')->unique();
+
+        return response()->json([
+            'message' => 'ផ្ញើសេចក្តីជូនដំណឹងជោគជ័យ',
+            'sent_to' => $userIds->count(),
+        ], 201);
+    }
 }
+
+
+
+

@@ -22,12 +22,10 @@ const routes: RouteRecordRaw[] = [
   // Root-level redirects to /student/*
   { path: "/courses", redirect: "/student/courses" },
   { path: "/dashboard", redirect: "/student/courses" },
-  { path: "/enrollments", redirect: "/student/enrollments" },
   { path: "/schedule", redirect: "/student/schedule" },
   { path: "/apply", redirect: "/student/application" },
   { path: "/admission", redirect: "/student/admission" },
   { path: "/fees", redirect: "/student/fees" },
-  { path: "/notifications", redirect: "/student/messages" },
   { path: "/profile", redirect: "/student/profile" },
 
   // Student Portal
@@ -46,11 +44,6 @@ const routes: RouteRecordRaw[] = [
         path: "course-detail",
         name: "StudentCourseDetail",
         component: () => import("../views/student/CourseDetailView.vue"),
-      },
-      {
-        path: "enrollments",
-        name: "StudentEnrollments",
-        component: () => import("../views/student/EnrollmentsView.vue"),
       },
       {
         path: "schedule",
@@ -78,11 +71,6 @@ const routes: RouteRecordRaw[] = [
         component: () => import("../views/student/FeesView.vue"),
       },
       {
-        path: "messages",
-        name: "StudentMessages",
-        component: () => import("../views/student/MessagesView.vue"),
-      },
-      {
         path: "profile",
         name: "StudentProfile",
         component: () => import("../views/student/ProfileView.vue"),
@@ -91,78 +79,93 @@ const routes: RouteRecordRaw[] = [
   },
 
   // Admin Portal
- // Admin Portal (with Navbar + AdminSidebar + Footer)
+  // Admin Portal (with Navbar + AdminSidebar + Footer)
+  // Admin Portal (with Navbar + AdminSidebar + Footer)
   {
-    path: '/admin',
+    path: "/admin",
     component: AdminLayout,
     meta: { requiresAuth: true, requiresAdmin: true },
     children: [
-      { path: '', redirect: '/admin/overview' },
+      { path: "", redirect: "/admin/dashboard" },
       {
-        path: 'overview',
-        name: 'AdminOverview',
-        component: () => import('../views/admin/OverView.vue'),
+        path: "dashboard",
+        name: "AdminDashboard",
+        component: () => import("../views/admin/AdminDashboardView.vue"),
       },
       {
-        path: 'applications',
-        name: 'AdminApplications',
-        component: () => import('../views/admin/ApplicationsView.vue'),
+        path: "overview",
+        name: "AdminOverview",
+        component: () => import("../views/admin/OverView.vue"),
       },
       {
-        path: 'courses',
-        name: 'AdminCourses',
-        component: () => import('../views/admin/AdminAcademicView.vue'),
+        path: "applications",
+        name: "AdminApplications",
+        component: () => import("../views/admin/ApplicationsView.vue"),
       },
       {
-        path: 'students',
-        name: 'AdminStudents',
-        component: () => import('../views/admin/ApplicationsView.vue'),
+        path: "applications/:id",
+        name: "AdminApplicationReview",
+        component: () => import("../views/admin/ApplicationReviewView.vue"),
+      },
+     {
+        path: "courses",
+        name: "AdminCourses",
+        component: () => import("../views/admin/CoursesView.vue"),
       },
       {
-        path: 'requests',
-        name: 'AdminRequests',
-        component: () => import('../views/admin/ApplicationsView.vue'),
+        path: "students",
+        name: "AdminStudents",
+        component: () => import("../views/admin/StudentsView.vue"),
       },
       {
-        path: 'schedules',
-        name: 'AdminSchedules',
-        component: () => import('../views/admin/AdminResourcesView.vue'),
+        path: "requests",
+        name: "AdminRequests",
+        component: () => import("../views/admin/ApplicationsView.vue"),
       },
       {
-        path: 'instructors',
-        name: 'AdminInstructors',
-        component: () => import('../views/admin/AdminResourcesView.vue'),
+        path: "departments",
+        name: "AdminDepartments",
+        component: () => import("../views/admin/DepartmentsView.vue"),
       },
       {
-        path: 'departments',
-        name: 'AdminDepartments',
-        component: () => import('../views/admin/AdminAcademicView.vue'),
+        path: "schedules",
+        name: "AdminSchedules",
+        component: () => import("../views/admin/AdminResourcesView.vue"),
       },
       {
-        path: 'programs',
-        name: 'AdminPrograms',
-        component: () => import('../views/admin/AdminAcademicView.vue'),
+        path: "instructors",
+        name: "AdminInstructors",
+        component: () => import("../views/admin/AdminResourcesView.vue"),
+      },
+     {
+        path: "programs",
+        name: "AdminPrograms",
+        component: () => import("../views/admin/ProgramsView.vue"),
+      },
+     {
+        path: "semesters",
+        name: "AdminSemesters",
+        component: () => import("../views/admin/SemestersView.vue"),
       },
       {
-        path: 'semesters',
-        name: 'AdminSemesters',
-        component: () => import('../views/admin/AdminAcademicView.vue'),
+        path: "classrooms",
+        name: "AdminClassrooms",
+        component: () => import("../views/admin/ClassroomsView.vue"),
+      },
+     {
+        path: "users",
+        name: "AdminUsers",
+        component: () => import("../views/admin/UsersView.vue"),
       },
       {
-        path: 'classrooms',
-        name: 'AdminClassrooms',
-        component: () => import('../views/admin/AdminResourcesView.vue'),
+        path: "reports",
+        name: "AdminReports",
+        component: () => import("../views/admin/OverView.vue"),
       },
       {
-        path: 'users',
-        name: 'AdminUsers',
-        component: () => import('../views/admin/AdminSettingsView.vue'),
-      },
-    
-      {
-        path: 'settings',
-        name: 'AdminSettings',
-        component: () => import('../views/admin/AdminSettingsView.vue'),
+        path: "settings",
+        name: "AdminSettings",
+        component: () => import("../views/admin/AdminSettingsView.vue"),
       },
     ],
   },

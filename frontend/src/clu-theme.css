@@ -25,11 +25,21 @@
   padding: 0;
 }
 
+html,
 body {
-  font-family: 'Kantumruy Pro', system-ui, sans-serif;
+  font-family: 'Kantumruy Pro', 'Inter', system-ui, sans-serif;
   background: var(--bg);
   color: var(--ink);
   min-height: 100vh;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+img,
+video {
+  max-width: 100%;
+  height: auto;
 }
 
 a {

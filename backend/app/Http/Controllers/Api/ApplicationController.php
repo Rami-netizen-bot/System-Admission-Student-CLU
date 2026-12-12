@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Admission;
 use App\Models\ApplicationDocument;
 use App\Models\ApplicationHistory;
-use App\Models\Notification;
 use App\Models\Program;
 use App\Models\Student;
 use App\Models\User;
@@ -34,7 +33,9 @@ class ApplicationController extends Controller
             'high_school_name' => 'required|string|max:150',
             'graduation_year'  => 'required|string|max:10',
             'grade'            => 'required|string|size:1',
-            'program_id'       => 'required|exists:programs,id',
+            'program_id'       => 'nullable|integer',
+            'program_name'     => 'nullable|string|max:150',
+            'degree_level'     => 'nullable|string|max:50',
             'shift'            => 'required|in:Morning,Afternoon,Evening,Weekend',
         ]);
 
@@ -49,9 +50,10 @@ class ApplicationController extends Controller
             return response()->json(['error' => 'This ID number is already registered'], 409);
         }
 
-        $program = Program::findOrFail($request->program_id);
+        $program = $request->filled('program_id') ? Program::find($request->program_id) : null;
+        $programName = $program?->name ?? $request->input('program_name') ?? 'Computer Science';
 
-        $admission = DB::transaction(function () use ($request, $program) {
+        $admission = DB::transaction(function () use ($request, $program, $programName) {
             $admission = Admission::create([
                 'application_no'  => 'CU' . date('Y') . random_int(10000, 99999),
                 'student_name'    => trim($request->last_name . ' ' . $request->first_name),
@@ -67,8 +69,8 @@ class ApplicationController extends Controller
                 'high_school'     => $request->high_school_name,
                 'graduation_year' => $request->graduation_year,
                 'grade'           => strtoupper($request->grade),
-                'program'         => $program->name,
-                'program_id'      => $program->id,
+                'program'         => $programName,
+                'program_id'      => $program?->id,
                 'shift'           => $request->shift,
                 'status'          => 'pending',
             ]);
@@ -87,6 +89,25 @@ class ApplicationController extends Controller
             'application_no' => $admission->application_no,
             'status'         => 'submitted',
         ], 201);
+    }
+
+    // GET /api/my-application (Logged-in Student / Applicant)
+    public function myApplication(Request $request)
+    {
+        $user = $request->user();
+        $admission = Admission::with(['programDetail', 'documents', 'histories'])
+            ->where('email', $user->email)
+            ->latest()
+            ->first();
+
+        $student = Student::with('program')
+            ->where('user_id', $user->user_id)
+            ->first();
+
+        return response()->json([
+            'data'    => $admission,
+            'student' => $student,
+        ]);
     }
 
     // GET /api/applications (Admin)
@@ -165,33 +186,31 @@ class ApplicationController extends Controller
             $user = User::where('email', $admission->email)->first();
 
             // បង្កើតទិន្នន័យនិស្សិតស្វ័យប្រវត្តិពេល Admin សម្រេច Approved
-            if ($request->status === 'approved' && !Student::where('admission_id', $admission->id)->exists()) {
-                $parts = explode(' ', trim($admission->student_name), 2);
-                Student::create([
-                    'user_id'        => $user?->user_id,
-                    'admission_id'   => $admission->id,
-                    'program_id'     => $admission->program_id,
-                    'student_no'     => 'CLU' . date('y') . random_int(10000, 99999),
-                    'first_name'     => $parts[1] ?? $parts[0],
-                    'last_name'      => $parts[0],
-                    'gender'         => $admission->gender ? ucfirst($admission->gender) : null,
-                    'date_of_birth'  => $admission->dob,
-                    'nationality'    => $admission->nationality ?? 'Cambodian',
-                    'id_number'      => $admission->id_number,
-                    'address'        => $admission->province,
-                    'guardian_name'  => $admission->guardian_name,
-                    'guardian_phone' => $admission->guardian_phone,
-                    'status'         => 'active',
-                    'max_credit'     => 18,
-                ]);
-            }
+            if ($request->status === 'approved') {
+                if ($user && $user->user_role === 'applicant') {
+                    $user->update(['user_role' => 'student']);
+                }
 
-            if ($user) {
-                Notification::create([
-                    'user_id'   => $user->user_id,
-                    'title'     => 'ស្ថានភាពពាក្យស្នើសុំត្រូវបានធ្វើបច្ចុប្បន្នភាព',
-                    'body_text' => "ពាក្យស្នើសុំ ({$admission->application_no}) របស់អ្នកមានស្ថានភាព៖ {$request->status}",
-                ]);
+                if (!Student::where('admission_id', $admission->id)->exists()) {
+                    $parts = explode(' ', trim($admission->student_name), 2);
+                    Student::create([
+                        'user_id'        => $user?->user_id,
+                        'admission_id'   => $admission->id,
+                        'program_id'     => $admission->program_id,
+                        'student_no'     => 'CLU' . date('y') . random_int(10000, 99999),
+                        'first_name'     => $parts[1] ?? $parts[0],
+                        'last_name'      => $parts[0],
+                        'gender'         => $admission->gender ? ucfirst($admission->gender) : null,
+                        'date_of_birth'  => $admission->dob,
+                        'nationality'    => $admission->nationality ?? 'Cambodian',
+                        'id_number'      => $admission->id_number,
+                        'address'        => $admission->province,
+                        'guardian_name'  => $admission->guardian_name,
+                        'guardian_phone' => $admission->guardian_phone,
+                        'status'         => 'active',
+                        'max_credit'     => 18,
+                    ]);
+                }
             }
         });
 
@@ -201,9 +220,12 @@ class ApplicationController extends Controller
     // POST /api/applications/{id}/documents
     public function uploadDocument(Request $request, int $id)
     {
+        $isPhoto = $request->input('doc_type') === 'photo';
         $request->validate([
-            'doc_type' => 'required|in:national_id,certificate,transcript,photo',
-            'file'     => 'required|file|mimes:pdf,jpg,jpeg,png|max:2048',
+            'doc_type' => 'required|in:national_id,certificate,transcript,photo,family_book,birth_certificate',
+            'file'     => $isPhoto
+                ? 'required|file|mimes:jpg,jpeg,png,webp|max:5120'
+                : 'required|file|mimes:pdf|max:5120',
         ]);
 
         if (!Admission::where('id', $id)->exists()) {

@@ -27,21 +27,37 @@ class UserController extends Controller
         'terms.accepted' => 'You must agree to the admission terms and privacy policy.',
     ]);
 
-   $user = User::create([
-    'user_name'     => $validated['full_name'],
-    'email'         => $validated['email'],
-    'password_hash' => Hash::make($validated['password']),
-    'user_role'     => 'user',
-    'max_credit'    => 18,
-]);
+    $result = DB::transaction(function () use ($validated) {
+        $user = User::create([
+            'user_name'     => $validated['full_name'],
+            'email'         => $validated['email'],
+            'password_hash' => Hash::make($validated['password']),
+            'user_role'     => 'applicant',
+            'max_credit'    => 18,
+        ]);
 
+        $admission = Admission::create([
+            'application_no' => 'CU' . date('Y') . random_int(10000, 99999),
+            'student_name'   => $validated['full_name'],
+            'dob'            => $validated['dob'],
+            'email'          => $validated['email'],
+            'phone'          => $validated['phone'],
+            'program'        => $validated['program'],
+            'status'         => 'pending',
+        ]);
+
+        return [$user, $admission];
+    });
+
+    [$user, $admission] = $result;
     $token = $user->createToken('clu-admission-token')->plainTextToken;
 
     return response()->json([
-        'status'  => 'success',
-        'message' => 'Applicant account created successfully.',
-        'token'   => $token,
-        'user'    => $user,
+        'status'    => 'success',
+        'message'   => 'Applicant account created successfully.',
+        'token'     => $token,
+        'user'      => $user,
+        'admission' => $admission,
     ], 201);
 }
     public function login(Request $request)

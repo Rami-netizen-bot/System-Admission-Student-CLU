@@ -12,6 +12,7 @@ class CourseSchedule extends Model
     protected $fillable = [
         'course_id',
         'classroom_id',
+        'degree_level',
         'day_of_week',
         'start_time',
         'end_time',

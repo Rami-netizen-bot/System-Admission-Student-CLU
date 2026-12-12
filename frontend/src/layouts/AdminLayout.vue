@@ -2,9 +2,9 @@
 import { ref, provide } from 'vue';
 import Navbar from './Navbar.vue';
 import AdminSlidebar from './AdminSlidebar.vue';
-import Footer from './Footer.vue';
 
-const lang = ref<'EN' | 'KM'>('EN');
+const savedLang = localStorage.getItem('clu_lang');
+const lang = ref<'EN' | 'KM'>(savedLang === 'KM' ? 'KM' : 'EN');
 provide('lang', lang);
 </script>
 
@@ -18,8 +18,6 @@ provide('lang', lang);
         <router-view />
       </main>
     </div>
-
-    <Footer />
   </div>
 </template>
 
