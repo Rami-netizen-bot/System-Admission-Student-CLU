@@ -1,18 +1,20 @@
 <script setup lang="ts">
-import { inject, ref, type Ref } from 'vue';
+import { inject, ref, type Ref } from "vue";
 
-const lang = inject<Ref<'EN' | 'KM'>>('lang', ref('EN'));
+const lang = inject<Ref<"EN" | "KM">>("lang", ref("EN"));
 
 const menuItems = [
-  { to: '/admin/dashboard', en: 'Dashboard', km: 'ផ្ទាំងគ្រប់គ្រង' },
-  { to: '/admin/overview', en: 'Overview', km: 'ទិដ្ឋភាពទូទៅ' },
-  { to: '/admin/applications', en: 'Applications', km: 'ពាក្យស្នើសុំ' },
-  { to: '/admin/courses', en: 'Courses', km: 'មុខវិជ្ជា' },
-  { to: '/admin/semesters', en: 'Semesters', km: 'ឆមាសសិក្សា' },
-  { to: '/admin/requests', en: 'Requests', km: 'សំណើរដ្ឋបាល' },
-  { to: '/admin/schedules', en: 'Schedules', km: 'កាលវិភាគ' },
-  { to: '/admin/reports', en: 'Reports', km: 'របាយការណ៍' },
-  { to: '/admin/settings', en: 'Settings', km: 'ការកំណត់' },
+  { to: "/admin/dashboard", en: "Dashboard", km: "ផ្ទាំងគ្រប់គ្រង" },
+  { to: "/admin/overview", en: "Overview", km: "ទិដ្ឋភាពទូទៅ" },
+  { to: "/admin/applications", en: "Applications", km: "ពាក្យស្នើសុំ" },
+  { to: "/admin/courses", en: "Courses", km: "មុខវិជ្ជា" },
+  { to: "/admin/programs", en: "Programs", km: "កម្មវិធីសិក្សា" },
+  { to: '/admin/departments', en: 'Departments', km: 'មហាវិទ្យាល័យ / ដេប៉ាតឺម៉ង់' },
+  { to: "/admin/semesters", en: "Semesters", km: "ឆមាសសិក្សា" },
+  { to: "/admin/requests", en: "Requests", km: "សំណើរដ្ឋបាល" },
+  { to: "/admin/schedules", en: "Schedules", km: "កាលវិភាគ" },
+  { to: "/admin/reports", en: "Reports", km: "របាយការណ៍" },
+  { to: "/admin/settings", en: "Settings", km: "ការកំណត់" },
 ];
 </script>
 
@@ -24,7 +26,7 @@ const menuItems = [
       :to="item.to"
       active-class="active"
     >
-      {{ lang === 'EN' ? item.en : item.km }}
+      {{ lang === "EN" ? item.en : item.km }}
     </router-link>
   </aside>
 </template>
@@ -47,7 +49,9 @@ const menuItems = [
   color: #4a3a36;
   text-decoration: none;
   border-radius: 10px;
-  transition: background-color 0.15s, color 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 .admin-sidebar a:hover {
   background: #faf7f5;
@@ -57,7 +61,7 @@ const menuItems = [
   color: #8f2214;
 }
 .admin-sidebar a.active::before {
-  content: '';
+  content: "";
   position: absolute;
   left: 0;
   top: 4px;
