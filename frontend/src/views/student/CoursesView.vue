@@ -2,6 +2,7 @@
 import { computed, inject, onMounted, ref, watch, type Ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import api from "../../services/api";
+import CourseCard, { type CourseItem } from "../../components/Ui/CourseCard.vue";
 
 const router = useRouter();
 const route = useRoute();
@@ -23,7 +24,7 @@ interface CourseCard {
   fromApi: boolean;
 }
 
-const fallbackCourses: CourseCard[] = [
+const fallbackCourses: CourseItem[] = [
   {
     id: 101,
     code: "CS301",
@@ -122,7 +123,7 @@ const fallbackCourses: CourseCard[] = [
   },
 ];
 
-const courses = ref<CourseCard[]>([]);
+const courses = ref<CourseItem[]>([]);
 const loading = ref(false);
 const isPreview = ref(false);
 const search = ref(String(route.query.q || ""));
@@ -132,7 +133,7 @@ const enrolledIds = ref<number[]>([]);
 const busyId = ref<number | null>(null);
 const feedback = ref("");
 const isError = ref(false);
-const activeCourse = ref<CourseCard | null>(null);
+const activeCourse = ref<CourseItem | null>(null);
 
 watch(
   () => route.query.q,
@@ -157,7 +158,7 @@ const enrolledCredits = computed(() =>
     .reduce((sum, c) => sum + c.credits, 0)
 );
 
-const normalizeCourse = (raw: any): CourseCard => {
+const normalizeCourse = (raw: any): CourseItem => {
   const cap = Number(raw.capacity || 35);
   const enr = Number(raw.enrolled_count || 0);
   const firstSched = Array.isArray(raw.schedules) ? raw.schedules[0] : null;
@@ -251,7 +252,7 @@ const statusText = (c: CourseCard) => {
   return lang.value === "EN" ? "Open" : "បើកចុះឈ្មោះ";
 };
 
-const handleEnroll = async (course: CourseCard) => {
+const handleEnroll = async (course: CourseItem) => {
   if (enrolledIds.value.includes(course.id) || course.status !== "open") return;
   busyId.value = course.id;
   feedback.value = "";
@@ -428,91 +429,20 @@ onMounted(loadCourses);
     </div>
 
     <!-- Course Cards Grid -->
-    <section v-else class="courses-grid">
-      <article v-for="course in filteredCourses" :key="course.id" class="course-card">
-        <div class="card-top">
-          <div class="code-row">
-            <span class="course-code">{{ course.code }}</span>
-            <span class="credit-tag">
-              {{ course.credits }} {{ lang === "EN" ? "Credits" : "ក្រេឌីត" }}
-            </span>
-          </div>
-          <span class="status-pill" :class="seatTone(course)">
-            {{ statusText(course) }}
-          </span>
-        </div>
+    <!-- Course Cards Grid -->
+<section v-else class="courses-grid">
+  <CourseCard
+    v-for="course in filteredCourses"
+    :key="course.id"
+    :course="course"
+    :lang="lang"
+    :is-enrolled="enrolledIds.includes(course.id)"
+    :is-busy="busyId === course.id"
+    @view-details="activeCourse = $event"
+    @enroll="handleEnroll($event)"
+  />
+</section>
 
-        <h2 class="course-title">{{ course.title }}</h2>
-        <div class="course-dept">{{ course.department }}</div>
-        <p class="course-desc">{{ course.description }}</p>
-
-        <div class="meta-list">
-          <div class="meta-item">
-            <span class="meta-ic">👤</span>
-            <span>{{ course.instructor }}</span>
-          </div>
-          <div class="meta-item">
-            <span class="meta-ic">🕒</span>
-            <span>{{ course.schedule }}</span>
-          </div>
-          <div class="meta-item">
-            <span class="meta-ic">📍</span>
-            <span>{{ course.room }}</span>
-          </div>
-        </div>
-
-        <div class="seat-box">
-          <div class="seat-head">
-            <span>{{ lang === "EN" ? "Seat Availability" : "ចំនួនកៅអីសិក្សា" }}</span>
-            <strong>{{ course.enrolled }} / {{ course.capacity }}</strong>
-          </div>
-          <div class="seat-track">
-            <div
-              class="seat-fill"
-              :class="seatTone(course)"
-              :style="{ width: `${seatPercent(course)}%` }"
-            ></div>
-          </div>
-        </div>
-
-        <div class="card-actions">
-          <button type="button" class="btn-outline" @click="activeCourse = course">
-            {{ lang === "EN" ? "View Details" : "មើលព័ត៌មានលម្អិត" }}
-          </button>
-
-          <button
-            v-if="enrolledIds.includes(course.id)"
-            type="button"
-            class="btn-enrolled"
-            disabled
-          >
-            {{ lang === "EN" ? "Enrolled ✓" : "បានចុះឈ្មោះ ✓" }}
-          </button>
-
-          <button
-            v-else
-            type="button"
-            class="btn-enroll"
-            :disabled="course.status !== 'open' || busyId === course.id"
-            @click="handleEnroll(course)"
-          >
-            {{
-              busyId === course.id
-                ? lang === "EN"
-                  ? "Enrolling..."
-                  : "កំពុងចុះឈ្មោះ..."
-                : course.status !== "open"
-                  ? lang === "EN"
-                    ? "Class Full"
-                    : "ពេញកៅអី"
-                  : lang === "EN"
-                    ? "Enroll Now"
-                    : "ចុះឈ្មោះរៀន"
-            }}
-          </button>
-        </div>
-      </article>
-    </section>
 
     <!-- Course Detail Modal -->
     <div v-if="activeCourse" class="modal-backdrop" @click.self="activeCourse = null">
