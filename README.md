@@ -1,4 +1,4 @@
-# CLU Website
+# CLU Admission System
 
 A web-based student admission and registration system built as a graduation project. It lets applicants apply online, students enroll in courses and view schedules, and administrators manage admissions, academics and site settings.
 
