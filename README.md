@@ -39,7 +39,7 @@ A web-based student admission and registration system built as a graduation proj
 | -------- | ------------------------------------------------------- |
 | Backend  | PHP 8.3+, Laravel 13, Laravel Sanctum                   |
 | Frontend | Vue 3, Vue Router 4, Axios, TypeScript, Vite            |
-| Database | MySQL / MariaDB (e.g. via XAMPP and phpMyAdmin)         |
+| Database | MySQL  (e.g. via XAMPP Laragon and phpMyAdmin)         |
 
 ---
 
