@@ -8,6 +8,7 @@ const menuItems = [
   { to: '/admin/overview', en: 'Overview', km: 'ទិដ្ឋភាពទូទៅ' },
   { to: '/admin/applications', en: 'Applications', km: 'ពាក្យស្នើសុំ' },
   { to: '/admin/courses', en: 'Courses', km: 'មុខវិជ្ជា' },
+  { to: '/admin/semesters', en: 'Semesters', km: 'ឆមាសសិក្សា' },
   { to: '/admin/requests', en: 'Requests', km: 'សំណើរដ្ឋបាល' },
   { to: '/admin/schedules', en: 'Schedules', km: 'កាលវិភាគ' },
   { to: '/admin/reports', en: 'Reports', km: 'របាយការណ៍' },

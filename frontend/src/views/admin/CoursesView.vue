@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from "vue";
 import api from "../../services/api";
+import CourseCard, {
+  type CourseItem,
+} from "../../components/Ui/CourseCard.vue";
 
 const courses = ref<any[]>([]);
 const departments = ref<any[]>([]);
@@ -23,6 +26,33 @@ const form = reactive({
   semester_id: "" as number | string,
   credits: 3,
   capacity: 30,
+});
+
+const previewCourse = computed<CourseItem>(() => {
+  const dept = departments.value.find(
+    (d: any) => String(d.id) === String(form.department_id),
+  );
+  const editingCourse = editingId.value
+    ? courses.value.find((c: any) => c.id === editingId.value)
+    : null;
+
+  return {
+    id: editingId.value || 0,
+    code: form.code.trim().toUpperCase() || "NEW101",
+    title: form.title.trim() || "New Course Title",
+    department: dept?.name || "General Studies",
+    instructor: editingCourse?.instructor?.name || "Faculty TBA",
+    credits: Number(form.credits) || 3,
+    enrolled: Number(editingCourse?.enrolled_count ?? 0),
+    capacity: Number(form.capacity) || 30,
+    schedule: "Schedule TBA",
+    room: "Main Campus",
+    status: editingCourse?.status || "open",
+    description:
+      editingCourse?.description ||
+      "Core academic course offered for the current semester at Chenla University.",
+    fromApi: true,
+  };
 });
 
 const loadData = async () => {
@@ -338,6 +368,10 @@ onMounted(loadData);
             }}
           </button>
         </form>
+        <div class="preview-section">
+          <p class="preview-label">Live Student Card Preview</p>
+          <CourseCard :course="previewCourse" :is-new-preview="!editingId" />
+        </div>
       </aside>
     </div>
   </div>
@@ -563,4 +597,18 @@ tbody tr:last-child td {
     grid-template-columns: 1fr;
   }
 }
+.preview-section {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #eee5df;
+}
+.preview-label {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #6e5e59;
+}
+
 </style>
