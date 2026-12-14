@@ -56,7 +56,7 @@ CLU_Website/
 │       ├── router/           # routes and guards
 │       ├── services/api.ts   # Axios instance (API base URL)
 │       └── views/            # admin, auth, public, student, shared
-└── student_permission_db.sql # database dump
+└── student_admissionmission_db.sql # database dump
 ```
 
 ---
@@ -165,4 +165,4 @@ See `backend/routes/api.php` for the complete list.
 
 ## Author
 
-Leanghay — graduation project.
+Group 1 graduation project.
