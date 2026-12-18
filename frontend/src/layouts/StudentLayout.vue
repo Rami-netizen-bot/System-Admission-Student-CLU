@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, provide, ref } from "vue";
 import { useRouter } from "vue-router";
 import api from "../services/api";
+import { clearStudentSession, getStudentUser } from "../services/authSession";
 import Footer from "./Footer.vue";
 
 const router = useRouter();
@@ -10,9 +11,204 @@ const savedLang = localStorage.getItem("clu_lang");
 const lang = ref<"EN" | "KM">(savedLang === "KM" ? "KM" : "EN");
 const searchQuery = ref("");
 const searchInputRef = ref<HTMLInputElement | null>(null);
+const searchWrapRef = ref<HTMLElement | null>(null);
+const searchOpen = ref(false);
+const searchLoaded = ref(false);
+const searchLoading = ref(false);
+const allCourses = ref<any[]>([]);
+const allSchedules = ref<any[]>([]);
+const allInstructors = ref<any[]>([]);
 const mobileSearchOpen = ref(false);
 const menuOpen = ref(false);
 const menuRef = ref<HTMLElement | null>(null);
+
+interface SearchResultItem {
+  id: string;
+  category: "course" | "schedule" | "instructor" | "page";
+  badgeEn: string;
+  badgeKm: string;
+  title: string;
+  sub: string;
+  to: string;
+  query?: Record<string, string>;
+}
+
+const programTranslations: Record<string, string> = {
+  "Computer Science": "វិទ្យាសាស្ត្រកុំព្យូទ័រ",
+  "Information Technology": "ព័ត៌មានវិទ្យា",
+  "Business Administration": "គ្រប់គ្រងពាណិជ្ជកម្ម",
+  "Accounting & Finance": "គណនេយ្យ និងហិរញ្ញវត្ថុ",
+  "English Literature": "អក្សរសាស្ត្រអង់គ្លេស",
+  "Law & Public Administration": "នីតិសាស្ត្រ និងរដ្ឋបាលសាធារណៈ",
+};
+
+const dayNamesKm: Record<number, string> = {
+  1: "ច័ន្ទ", 2: "អង្គារ", 3: "ពុធ", 4: "ព្រហស្បតិ៍", 5: "សុក្រ", 6: "សៅរ៍", 7: "អាទិត្យ",
+};
+const dayNamesEn: Record<number, string> = {
+  1: "Mon", 2: "Tue", 3: "Wed", 4: "Thu", 5: "Fri", 6: "Sat", 7: "Sun",
+};
+
+const loadSearchIndex = async () => {
+  if (searchLoaded.value || searchLoading.value) return;
+  searchLoading.value = true;
+  try {
+    const [cRes, sRes, iRes] = await Promise.all([
+      api.get("/courses").catch(() => ({ data: { data: [] } })),
+      api.get("/course-schedules").catch(() => ({ data: { data: [] } })),
+      api.get("/instructors").catch(() => ({ data: { data: [] } })),
+    ]);
+    allCourses.value = cRes.data?.data || [];
+    allSchedules.value = sRes.data?.data || [];
+    allInstructors.value = iRes.data?.data || [];
+    searchLoaded.value = true;
+  } finally {
+    searchLoading.value = false;
+  }
+};
+
+const openSearchDropdown = () => {
+  searchOpen.value = true;
+  loadSearchIndex();
+};
+
+const quickPages = [
+  {
+    to: "/student/courses",
+    en: "Courses Catalog",
+    km: "បញ្ជីមុខវិជ្ជាសិក្សា",
+    keywords: "course courses catalog subject មុខវិជ្ជា សិក្សា ក្រេឌីត",
+  },
+  {
+    to: "/student/application",
+    en: "Admission Application",
+    km: "ពាក្យស្នើសុំចូលរៀន",
+    keywords: "apply application register admission ពាក្យស្នើសុំ ចុះឈ្មោះ ចូលរៀន ឯកសារ",
+  },
+  {
+    to: "/student/schedule",
+    en: "My Class Schedule",
+    km: "កាលវិភាគសិក្សា",
+    keywords: "schedule timetable class room time កាលវិភាគ ម៉ោងសិក្សា បន្ទប់រៀន",
+  },
+  {
+    to: "/student/admission",
+    en: "Admission Status",
+    km: "ស្ថានភាពចូលរៀន",
+    keywords: "status admission result approved pending ស្ថានភាព លទ្ធផល ចូលរៀន",
+  },
+  {
+    to: "/student/fees",
+    en: "Tuition & Fees",
+    km: "ថ្លៃសិក្សា និងការបង់ប្រាក់",
+    keywords: "fee fees tuition payment price ថ្លៃសិក្សា តម្លៃសិក្សា បង់ប្រាក់",
+  },
+  {
+    to: "/student/profile",
+    en: "My Profile",
+    km: "ប្រវត្តិរូបនិស្សិត",
+    keywords: "profile account settings ប្រវត្តិរូប គណនី",
+  },
+];
+
+const searchResults = computed<SearchResultItem[]>(() => {
+  const q = searchQuery.value.trim().toLowerCase();
+  if (!q) {
+    return quickPages.map((p) => ({
+      id: `page-${p.to}`,
+      category: "page",
+      badgeEn: "Page",
+      badgeKm: "ទំព័រ",
+      title: lang.value === "EN" ? p.en : p.km,
+      sub: lang.value === "EN" ? p.km : p.en,
+      to: p.to,
+    }));
+  }
+
+  const results: SearchResultItem[] = [];
+
+  // 1. Courses
+  for (const c of allCourses.value) {
+    const rawMajor = c.program?.name || c.department?.name || "";
+    const kmMajor = programTranslations[rawMajor] || rawMajor;
+    const hay = `${c.code || ""} ${c.title || ""} ${rawMajor} ${kmMajor} ${c.semester?.name || ""}`.toLowerCase();
+    if (hay.includes(q)) {
+      results.push({
+        id: `course-${c.id}`,
+        category: "course",
+        badgeEn: "Course",
+        badgeKm: "មុខវិជ្ជា",
+        title: `${c.code ? c.code + " · " : ""}${c.title}`,
+        sub: `${lang.value === "KM" ? kmMajor : rawMajor} · ${c.credits || 3} credits`,
+        to: "/student/courses",
+        query: { q: c.code || c.title },
+      });
+    }
+  }
+
+  // 2. Schedules
+  for (const s of allSchedules.value) {
+    const subj = s.subject_name || s.course?.title || "";
+    const inst = s.instructor?.name || s.course?.instructor?.name || "";
+    const room = `${s.classroom?.building || ""} ${s.classroom?.room_number || ""}`.trim();
+    const dayKm = dayNamesKm[Number(s.day_of_week)] || "";
+    const dayEn = dayNamesEn[Number(s.day_of_week)] || "";
+    const time = `${String(s.start_time || "").slice(0, 5)}–${String(s.end_time || "").slice(0, 5)}`;
+    const hay = `${subj} ${inst} ${room} ${dayKm} ${dayEn} ${s.degree_level || ""} ${time}`.toLowerCase();
+    if (hay.includes(q)) {
+      results.push({
+        id: `sched-${s.id}`,
+        category: "schedule",
+        badgeEn: "Schedule",
+        badgeKm: "កាលវិភាគ",
+        title: subj || "Scheduled Class",
+        sub: `${lang.value === "KM" ? dayKm : dayEn} ${time}${room ? ` · ${room}` : ""}${inst ? ` · ${inst}` : ""}`,
+        to: "/student/schedule",
+      });
+    }
+  }
+
+  // 3. Instructors
+  for (const i of allInstructors.value) {
+    const rawMajor = i.program?.name || "";
+    const kmMajor = programTranslations[rawMajor] || rawMajor;
+    const hay = `${i.name || ""} ${i.phone || ""} ${rawMajor} ${kmMajor}`.toLowerCase();
+    if (hay.includes(q)) {
+      results.push({
+        id: `inst-${i.id}`,
+        category: "instructor",
+        badgeEn: "Instructor",
+        badgeKm: "សាស្ត្រាចារ្យ",
+        title: i.name,
+        sub: `${lang.value === "KM" ? kmMajor : rawMajor}${i.phone ? ` · ${i.phone}` : ""}`,
+        to: "/student/schedule",
+      });
+    }
+  }
+
+  // 4. Portal Pages
+  for (const p of quickPages) {
+    if (`${p.en} ${p.km} ${p.keywords}`.toLowerCase().includes(q)) {
+      results.push({
+        id: `page-${p.to}`,
+        category: "page",
+        badgeEn: "Page",
+        badgeKm: "ទំព័រ",
+        title: lang.value === "EN" ? p.en : p.km,
+        sub: lang.value === "EN" ? p.km : p.en,
+        to: p.to,
+      });
+    }
+  }
+
+  return results.slice(0, 10);
+});
+
+const selectSearchResult = (item: SearchResultItem) => {
+  searchOpen.value = false;
+  mobileSearchOpen.value = false;
+  router.push(item.query ? { path: item.to, query: item.query } : { path: item.to });
+};
 
 const toggleLanguage = () => {
   lang.value = lang.value === "EN" ? "KM" : "EN";
@@ -21,13 +217,7 @@ const toggleLanguage = () => {
 
 provide("lang", lang);
 
-const user = computed(() =>
-  JSON.parse(
-    localStorage.getItem("clu_user") ||
-      sessionStorage.getItem("clu_user") ||
-      "{}"
-  )
-);
+const user = computed(() => getStudentUser());
 
 const displayName = computed(() => user.value.user_name || "Student");
 const displayEmail = computed(() => user.value.email || "student@chenla.edu.kh");
@@ -60,6 +250,11 @@ const mobileNav = [
 const handleSearch = () => {
   const q = searchQuery.value.trim();
   if (!q) return;
+  if (searchResults.value.length > 0) {
+    selectSearchResult(searchResults.value[0]);
+    return;
+  }
+  searchOpen.value = false;
   mobileSearchOpen.value = false;
   router.push({ path: "/student/courses", query: { q } });
 };
@@ -71,11 +266,7 @@ const signOut = async () => {
   } catch {
     // Clear local session even if token already expired
   } finally {
-    localStorage.removeItem("clu_token");
-    localStorage.removeItem("clu_user");
-    localStorage.removeItem("clu_admission");
-    sessionStorage.removeItem("clu_token");
-    sessionStorage.removeItem("clu_user");
+    clearStudentSession();
     router.push("/login");
   }
 };
@@ -83,6 +274,9 @@ const signOut = async () => {
 const handleOutsideClick = (e: MouseEvent) => {
   if (menuOpen.value && menuRef.value && !menuRef.value.contains(e.target as Node)) {
     menuOpen.value = false;
+  }
+  if (searchOpen.value && searchWrapRef.value && !searchWrapRef.value.contains(e.target as Node)) {
+    searchOpen.value = false;
   }
 };
 
@@ -147,27 +341,82 @@ onBeforeUnmount(() => {
           </router-link>
 
           <!-- Center Search Bar -->
-          <form class="search-box" @submit.prevent="handleSearch">
-            <svg class="search-ic" width="15" height="15" viewBox="0 0 24 24" fill="none">
-              <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8" />
-              <path
-                d="M20 20L16.5 16.5"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
+          <div ref="searchWrapRef" class="search-wrap-outer">
+            <form class="search-box" @submit.prevent="handleSearch">
+              <svg class="search-ic" width="15" height="15" viewBox="0 0 24 24" fill="none">
+                <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8" />
+                <path
+                  d="M20 20L16.5 16.5"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                />
+              </svg>
+              <input
+                ref="searchInputRef"
+                v-model="searchQuery"
+                type="text"
+                @focus="openSearchDropdown"
+                @input="openSearchDropdown"
+                :placeholder="
+                  lang === 'EN'
+                    ? 'Search courses, schedule, instructors, fees...'
+                    : 'ស្វែងរកមុខវិជ្ជា កាលវិភាគ សាស្ត្រាចារ្យ ថ្លៃសិក្សា...'
+                "
               />
-            </svg>
-            <input
-              ref="searchInputRef"
-              v-model="searchQuery"
-              type="text"
-              :placeholder="
-                lang === 'EN'
-                  ? 'Search courses, schedule, fees...'
-                  : 'ស្វែងរកមុខវិជ្ជា កាលវិភាគ ថ្លៃសិក្សា...'
-              "
-            />
-          </form>
+              <button
+                v-if="searchQuery"
+                type="button"
+                class="search-clear"
+                @click="searchQuery = ''; searchInputRef?.focus()"
+              >
+                ✕
+              </button>
+            </form>
+
+            <!-- Live Global Search Dropdown -->
+            <div v-if="searchOpen" class="search-dropdown">
+              <div v-if="searchLoading" class="search-empty">
+                {{ lang === "EN" ? "Searching..." : "កំពុងស្វែងរក..." }}
+              </div>
+              <template v-else-if="searchResults.length">
+                <div class="search-drop-head">
+                  {{
+                    searchQuery.trim()
+                      ? lang === "EN"
+                        ? `Found ${searchResults.length} result(s)`
+                        : `រកឃើញ ${searchResults.length} លទ្ធផល`
+                      : lang === "EN"
+                        ? "Quick Navigation"
+                        : "ស្វែងរករហ័ស"
+                  }}
+                </div>
+                <button
+                  v-for="item in searchResults"
+                  :key="item.id"
+                  type="button"
+                  class="search-result-row"
+                  @click="selectSearchResult(item)"
+                >
+                  <span class="sr-badge" :class="item.category">
+                    {{ lang === "EN" ? item.badgeEn : item.badgeKm }}
+                  </span>
+                  <span class="sr-copy">
+                    <strong>{{ item.title }}</strong>
+                    <small>{{ item.sub }}</small>
+                  </span>
+                  <span class="sr-arrow">→</span>
+                </button>
+              </template>
+              <div v-else class="search-empty">
+                {{
+                  lang === "EN"
+                    ? `No results found for "${searchQuery}"`
+                    : `រកមិនឃើញលទ្ធផលសម្រាប់ "${searchQuery}" ទេ`
+                }}
+              </div>
+            </div>
+          </div>
 
           <!-- Right Actions -->
           <div class="top-actions">
@@ -396,9 +645,14 @@ onBeforeUnmount(() => {
   margin-top: 2px;
 }
 
-.search-box {
+.search-wrap-outer {
   flex: 1;
-  max-width: 370px;
+  max-width: 400px;
+  position: relative;
+}
+
+.search-box {
+  width: 100%;
   position: relative;
   display: flex;
   align-items: center;
@@ -414,7 +668,7 @@ onBeforeUnmount(() => {
 .search-box input {
   width: 100%;
   height: 38px;
-  padding: 0 0.9rem 0 2.3rem;
+  padding: 0 2rem 0 2.3rem;
   border-radius: 11px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(0, 0, 0, 0.22);
@@ -422,6 +676,139 @@ onBeforeUnmount(() => {
   font-size: 0.8rem;
   outline: none;
   transition: border-color 0.15s, background-color 0.15s;
+}
+
+.search-clear {
+  position: absolute;
+  right: 0.55rem;
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.75rem;
+  cursor: pointer;
+  padding: 0.2rem 0.35rem;
+  border-radius: 6px;
+}
+
+.search-clear:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.search-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  background: #ffffff;
+  color: #2b1a17;
+  border: 1px solid #e6ddd7;
+  border-radius: 14px;
+  box-shadow: 0 16px 36px rgba(34, 20, 18, 0.22);
+  overflow: hidden;
+  max-height: 380px;
+  overflow-y: auto;
+  z-index: 80;
+}
+
+.search-drop-head {
+  padding: 0.55rem 0.9rem;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #8c7b74;
+  background: #faf7f5;
+  border-bottom: 1px solid #f0e8e2;
+}
+
+.search-result-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.65rem 0.9rem;
+  background: #ffffff;
+  border: none;
+  border-bottom: 1px solid #f4ede8;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.search-result-row:last-child {
+  border-bottom: none;
+}
+
+.search-result-row:hover {
+  background: #fdf6f0;
+}
+
+.sr-badge {
+  font-size: 0.66rem;
+  font-weight: 800;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.sr-badge.course {
+  background: #fbeee9;
+  color: #8b2619;
+}
+
+.sr-badge.schedule {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.sr-badge.instructor {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.sr-badge.page {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.sr-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.sr-copy strong {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #1f1a17;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sr-copy small {
+  font-size: 0.72rem;
+  color: #7c6b64;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sr-arrow {
+  color: #a89990;
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+
+.search-empty {
+  padding: 1rem;
+  text-align: center;
+  font-size: 0.8rem;
+  color: #7c6b64;
 }
 
 .search-box input::placeholder {
@@ -660,7 +1047,7 @@ onBeforeUnmount(() => {
   .header-inner {
     padding: 0.7rem 1rem 0.6rem;
   }
-  .search-box {
+  .search-wrap-outer {
     max-width: 260px;
   }
   .page-wrap {
@@ -669,7 +1056,7 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 920px) {
-  .search-box {
+  .search-wrap-outer {
     display: none;
   }
   .mobile-search-toggle {

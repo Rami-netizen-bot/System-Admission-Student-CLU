@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import { reactive, ref } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import AuthLayout, { type TrackKey } from "../../layouts/AuthLayout.vue";
 import api from "../../services/api";
+import { saveAdminSession, saveStudentSession } from "../../services/authSession";
 
 type PortalRole = "student" | "faculty" | "admin";
 
+const route = useRoute();
 const router = useRouter();
 
-const selectedRole = ref<PortalRole>("student");
+const selectedRole = ref<PortalRole>(
+  route.query.role === "admin" ? "admin" : "student"
+);
 const selectedTrack = ref<TrackKey>("undergraduate");
 const showPassword = ref(false);
 const requireOtp = ref(false);
@@ -26,7 +30,6 @@ const fieldErrors = ref<Record<string, string[]>>({});
 
 const roles: { key: PortalRole; en: string; km: string }[] = [
   { key: "student", en: "Student / Applicant", km: "និស្សិត / បេក្ខជន" },
-  { key: "faculty", en: "Faculty", km: "សាស្ត្រាចារ្យ" },
   { key: "admin", en: "Admin", km: "អ្នកគ្រប់គ្រង" },
 ];
 
@@ -36,9 +39,6 @@ const handleDemoFill = () => {
   if (selectedRole.value === "admin") {
     form.email = "admin@chenla.edu.kh";
     form.password = "password123";
-  } else if (selectedRole.value === "faculty") {
-    form.email = "faculty@chenla.edu.kh";
-    form.password = "password123";
   } else {
     form.email = "sokha.phan@chenla.edu.kh";
     form.password = "password123";
@@ -46,9 +46,9 @@ const handleDemoFill = () => {
   infoMessage.value = "Demo credentials filled.";
 };
 
-const handleSsoNotice = (provider: string) => {
+const handleNotice = (feature: string) => {
   errorMessage.value = "";
-  infoMessage.value = `${provider} is not configured yet. Please sign in with your email and password.`;
+  infoMessage.value = `${feature} is not configured yet. Please contact the administrator.`;
 };
 
 const handleLogin = async () => {
@@ -62,15 +62,16 @@ const handleLogin = async () => {
       email: form.email.trim(),
       password: form.password,
       remember: form.remember,
+      portal_role: selectedRole.value === "admin" ? "admin" : "student",
     });
 
-    const storage = form.remember ? localStorage : sessionStorage;
-    storage.setItem("clu_token", data.token);
-    storage.setItem("clu_user", JSON.stringify(data.user));
-
-    router.push(
-      data.user?.user_role === "admin" ? "/admin/dashboard" : "/student/courses"
-    );
+    if (data.user?.user_role === "admin") {
+      saveAdminSession(data.token, data.user, form.remember);
+      router.push("/admin/dashboard");
+    } else {
+      saveStudentSession(data.token, data.user, form.remember);
+      router.push("/student/courses");
+    }
   } catch (err: any) {
     if (err.response?.status === 422) {
       fieldErrors.value = err.response.data.errors || {};
@@ -174,7 +175,7 @@ const handleLogin = async () => {
         <div class="form-group">
           <div class="label-row">
             <label for="password">{{ lang === "EN" ? "Password" : "ពាក្យសម្ងាត់" }}</label>
-            <a href="#" class="forgot-link" @click.prevent="handleSsoNotice('Password reset')">
+            <a href="#" class="forgot-link" @click.prevent="handleNotice('Password reset')">
               {{ lang === "EN" ? "Forgot password?" : "ភ្លេចពាក្យសម្ងាត់?" }}
             </a>
           </div>
@@ -239,12 +240,12 @@ const handleLogin = async () => {
           <label class="checkbox-row">
             <input v-model="form.remember" type="checkbox" />
             <span>
-              {{ lang === "EN" ? "Remember this device for 30 days" : "ចងចាំឧបករណ៍នេះ 30 ថ្ងៃ" }}
+              <!-- {{ lang === "EN" ? "Remember this device for 30 days" : "ចងចាំឧបករណ៍នេះ 30 ថ្ងៃ" }} -->
             </span>
           </label>
           <label class="checkbox-row">
             <input v-model="requireOtp" type="checkbox" />
-            <span>{{ lang === "EN" ? "Require 2FA / Email OTP" : "ប្រើ OTP តាមអ៊ីមែល" }}</span>
+            <!-- <span>{{ lang === "EN" ? "Require 2FA / Email OTP" : "ប្រើ OTP តាមអ៊ីមែល" }}</span> -->
           </label>
         </div>
 
@@ -264,31 +265,6 @@ const handleLogin = async () => {
           <span aria-hidden="true">→</span>
         </button>
       </form>
-
-      <!-- Divider -->
-      <div class="divider">
-        <span>{{ lang === "EN" ? "OR CONTINUE WITH" : "ឬ បន្តជាមួយ" }}</span>
-      </div>
-
-      <!-- Social / Passkey Buttons -->
-      <div class="sso-grid">
-        <button
-          type="button"
-          class="sso-btn"
-          @click="handleSsoNotice('Campus SSO / Google')"
-        >
-          <span class="google-g">G</span>
-          <span>Campus SSO / Google</span>
-        </button>
-        <button
-          type="button"
-          class="sso-btn"
-          @click="handleSsoNotice('Passkey / Biometric')"
-        >
-          <span class="passkey-ic">🔐</span>
-          <span>Passkey / Biometric</span>
-        </button>
-      </div>
     </div>
   </AuthLayout>
 </template>
@@ -375,7 +351,9 @@ const handleLogin = async () => {
 }
 
 .form-group {
+  /* align-items: center; */
   display: flex;
+  /* justify-content: space-between; */
   flex-direction: column;
   gap: 0.4rem;
 }
@@ -389,8 +367,9 @@ const handleLogin = async () => {
 }
 
 .role-grid {
+  /* align-items: center; */
   display: grid;
-  grid-template-columns: 1.3fr 1fr 1fr;
+  grid-template-columns: 1.3fr 1fr ;
   gap: 0.5rem;
 }
 

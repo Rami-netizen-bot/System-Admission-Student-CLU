@@ -11,6 +11,8 @@ class CourseSchedule extends Model
 
     protected $fillable = [
         'course_id',
+        'subject_name',
+        'instructor_id',
         'classroom_id',
         'degree_level',
         'day_of_week',
@@ -28,6 +30,11 @@ class CourseSchedule extends Model
     public function course()
     {
         return $this->belongsTo(Course::class);
+    }
+
+    public function instructor()
+    {
+        return $this->belongsTo(Instructor::class);
     }
 
     public function classroom()

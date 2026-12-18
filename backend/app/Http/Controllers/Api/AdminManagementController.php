@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\AddDropPeriod;
+use App\Models\Admin;
 use App\Models\Classroom;
 use App\Models\CourseSchedule;
 use App\Models\Department;
@@ -194,7 +195,7 @@ class AdminManagementController extends Controller
     public function instructors()
     {
         return response()->json([
-            'data' => Instructor::with('department:id,code,name')->latest()->get(),
+            'data' => Instructor::with('program:id,name')->latest()->get(),
         ]);
     }
 
@@ -202,12 +203,25 @@ class AdminManagementController extends Controller
     {
         $this->checkAdmin($request);
         $data = $request->validate([
-            'department_id' => 'required|exists:departments,id',
-            'name'          => 'required|string|max:100',
-            'email'         => 'nullable|email|max:120|unique:instructors,email',
-            'phone'         => 'nullable|string|max:20',
+            'program_id' => 'required|exists:programs,id',
+            'name'       => 'required|string|max:100',
+            'phone'      => 'nullable|string|max:20',
         ]);
         return response()->json(['data' => Instructor::create($data)], 201);
+    }
+
+    public function updateInstructor(Request $request, int $id)
+    {
+        $this->checkAdmin($request);
+        $instructor = Instructor::findOrFail($id);
+        $data = $request->validate([
+            'program_id' => 'required|exists:programs,id',
+            'name'       => 'required|string|max:100',
+            'phone'      => 'nullable|string|max:20',
+        ]);
+        $instructor->update($data);
+
+        return response()->json(['data' => $instructor->load('program:id,name')]);
     }
 
     public function destroyInstructor(Request $request, int $id)
@@ -230,7 +244,6 @@ class AdminManagementController extends Controller
             'room_number' => 'required|string|max:20',
             'building'    => 'required|string|max:50',
             'capacity'    => 'required|integer|min:1',
-            'equipment'   => 'nullable|string|max:255',
         ]);
         return response()->json(['data' => Classroom::create($data)], 201);
     }
@@ -243,7 +256,6 @@ class AdminManagementController extends Controller
             'room_number' => 'required|string|max:20',
             'building'    => 'required|string|max:50',
             'capacity'    => 'required|integer|min:1',
-            'equipment'   => 'nullable|string|max:255',
         ]);
         $classroom->update($data);
 
@@ -257,39 +269,121 @@ class AdminManagementController extends Controller
         return response()->json(['message' => 'លុបបន្ទប់រៀនជោគជ័យ']);
     }
 
-    // ---- 6. Course Schedules (ភ្ជាប់ Course + Classroom) ----
+    // ---- 6. Course Schedules (ភ្ជាប់ Course + Instructor + Classroom) ----
     public function schedules()
     {
         return response()->json([
-            'data' => CourseSchedule::with(['course:id,code,title', 'classroom:id,building,room_number'])->get(),
+            'data' => CourseSchedule::with([
+                'course:id,code,title,instructor_id,semester_id,department_id',
+                'course.instructor:id,name,phone,program_id',
+                'course.semester:id,name',
+                'instructor:id,name,phone,program_id',
+                'instructor.program:id,name',
+                'classroom:id,building,room_number,capacity',
+            ])
+                ->orderBy('day_of_week')
+                ->orderBy('start_time')
+                ->get(),
         ]);
+    }
+
+    private function findScheduleConflict(array $data, ?int $ignoreId = null): ?string
+    {
+        $baseOverlap = function () use ($data, $ignoreId) {
+            return CourseSchedule::when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
+                ->where('day_of_week', $data['day_of_week'])
+                ->where('start_time', '<', $data['end_time'])
+                ->where('end_time', '>', $data['start_time']);
+        };
+
+        // 1. ការពារការជាន់ម៉ោងរបស់សាស្ត្រាចារ្យតែមួយ (Instructor Conflict Check)
+        if (!empty($data['instructor_id'])) {
+            $instructorConflict = $baseOverlap()
+                ->where('instructor_id', $data['instructor_id'])
+                ->exists();
+
+            if ($instructorConflict) {
+                return 'សាស្ត្រាចារ្យនេះមានម៉ោងបង្រៀនជាន់គ្នាហើយ (មិនអាចបង្រៀនមុខវិជ្ជា បន្ទប់ ឬម៉ោងជាន់គ្នាបានទេ)។';
+            }
+        }
+
+        // 2. ការពារការជាន់ម៉ោងបន្ទប់រៀនតែមួយ (Room Conflict Check)
+        $roomConflict = $baseOverlap()
+            ->where('classroom_id', $data['classroom_id'])
+            ->exists();
+
+        if ($roomConflict) {
+            return 'បន្ទប់រៀននេះមានថ្នាក់រៀនជាន់ម៉ោងគ្នាហើយ។';
+        }
+
+        // 3. ការពារការជាន់ម៉ោងមុខវិជ្ជាដូចគ្នា (Subject Conflict Check)
+        if (!empty($data['subject_name'])) {
+            $subjectConflict = $baseOverlap()
+                ->whereRaw('LOWER(subject_name) = ?', [mb_strtolower($data['subject_name'])])
+                ->where('degree_level', $data['degree_level'])
+                ->exists();
+
+            if ($subjectConflict) {
+                return 'មុខវិជ្ជានេះមានកាលវិភាគជាន់ម៉ោងគ្នារួចហើយ។';
+            }
+        }
+
+        return null;
     }
 
     public function storeSchedule(Request $request)
     {
         $this->checkAdmin($request);
         $data = $request->validate([
-            'course_id'    => 'required|exists:courses,id',
-            'classroom_id' => 'required|exists:classrooms,id',
-            'degree_level' => 'nullable|in:bachelor,associate,master',
-            'day_of_week'  => 'required|integer|min:1|max:7',
-            'start_time'   => 'required',
-            'end_time'     => 'required|after:start_time',
+            'course_id'     => 'nullable|exists:courses,id',
+            'subject_name'  => 'required_without:course_id|nullable|string|max:150',
+            'instructor_id' => 'nullable|exists:instructors,id',
+            'classroom_id'  => 'required|exists:classrooms,id',
+            'degree_level'  => 'nullable|in:bachelor,associate,master',
+            'day_of_week'   => 'required|integer|min:1|max:7',
+            'start_time'    => 'required',
+            'end_time'      => 'required|after:start_time',
         ]);
+        if (isset($data['subject_name'])) {
+            $data['subject_name'] = trim($data['subject_name']);
+        }
         $data['degree_level'] = $data['degree_level'] ?? 'bachelor';
 
-        // ការពារការជាន់ម៉ោងបន្ទប់រៀនតែមួយ (Room Conflict Check)
-        $conflict = CourseSchedule::where('classroom_id', $data['classroom_id'])
-            ->where('day_of_week', $data['day_of_week'])
-            ->where('start_time', '<', $data['end_time'])
-            ->where('end_time', '>', $data['start_time'])
-            ->exists();
-
-        if ($conflict) {
-            return response()->json(['error' => 'បន្ទប់រៀននេះមានថ្នាក់រៀនជាន់ម៉ោងគ្នាហើយ'], 409);
+        if ($conflictError = $this->findScheduleConflict($data)) {
+            return response()->json(['error' => $conflictError], 409);
         }
 
         return response()->json(['data' => CourseSchedule::create($data)], 201);
+    }
+
+    public function updateSchedule(Request $request, int $id)
+    {
+        $this->checkAdmin($request);
+        $schedule = CourseSchedule::findOrFail($id);
+        $data = $request->validate([
+            'course_id'     => 'nullable|exists:courses,id',
+            'subject_name'  => 'required_without:course_id|nullable|string|max:150',
+            'instructor_id' => 'nullable|exists:instructors,id',
+            'classroom_id'  => 'required|exists:classrooms,id',
+            'degree_level'  => 'nullable|in:bachelor,associate,master',
+            'day_of_week'   => 'required|integer|min:1|max:7',
+            'start_time'    => 'required',
+            'end_time'      => 'required|after:start_time',
+        ]);
+        if (isset($data['subject_name'])) {
+            $data['subject_name'] = trim($data['subject_name']);
+        }
+        $data['degree_level'] = $data['degree_level'] ?? $schedule->degree_level ?? 'bachelor';
+
+        if ($conflictError = $this->findScheduleConflict($data, $id)) {
+            return response()->json(['error' => $conflictError], 409);
+        }
+
+        $schedule->update($data);
+
+        return response()->json([
+            'data' => $schedule->load(['course:id,code,title', 'instructor:id,name,phone,program_id', 'classroom:id,building,room_number,capacity']),
+        ]);
     }
 
     public function destroySchedule(Request $request, int $id)
@@ -381,16 +475,39 @@ class AdminManagementController extends Controller
 
         return response()->json(['data' => $students]);
     }
-    // ---- 9. Users (Accounts, Roles & Credit Limits) ----
+    // ---- 9. Users & Admins (Separated Tables: `admins` vs `users`) ----
     public function users(Request $request)
     {
         $this->checkAdmin($request);
 
-        $users = User::select('user_id', 'user_name', 'email', 'user_role', 'max_credit', 'created_at')
-            ->orderBy('user_id')
-            ->get();
+        $admins = Admin::select('id', 'name', 'email', 'phone', 'created_at')
+            ->orderBy('id')
+            ->get()
+            ->map(fn ($a) => [
+                'user_id'       => $a->id,
+                'user_name'     => $a->name,
+                'email'         => $a->email,
+                'user_role'     => 'admin',
+                'max_credit'    => null,
+                'account_table' => 'admins',
+                'created_at'    => $a->created_at,
+            ]);
 
-        return response()->json(['data' => $users]);
+        $normalUsers = User::select('user_id', 'user_name', 'email', 'user_role', 'max_credit', 'created_at')
+            ->where('user_role', '!=', 'admin')
+            ->orderBy('user_id')
+            ->get()
+            ->map(fn ($u) => [
+                'user_id'       => $u->user_id,
+                'user_name'     => $u->user_name,
+                'email'         => $u->email,
+                'user_role'     => $u->user_role,
+                'max_credit'    => $u->max_credit,
+                'account_table' => 'users',
+                'created_at'    => $u->created_at,
+            ]);
+
+        return response()->json(['data' => $admins->concat($normalUsers)->values()]);
     }
 
     public function storeUser(Request $request)
@@ -399,22 +516,35 @@ class AdminManagementController extends Controller
 
         $data = $request->validate([
             'user_name'  => 'required|string|max:100',
-            'email'      => 'required|email|max:150|unique:users,email',
+            'email'      => 'required|email|max:150|unique:users,email|unique:admins,email',
             'user_role'  => 'required|in:student,admin,instructor,applicant',
             'max_credit' => 'nullable|integer|min:0|max:36',
             'password'   => 'nullable|string|min:6',
         ]);
 
+        if ($data['user_role'] === 'admin') {
+            $admin = Admin::create([
+                'name'          => $data['user_name'],
+                'email'         => $data['email'],
+                'password_hash' => Hash::make($data['password'] ?? 'password123'),
+            ]);
+
+            return response()->json([
+                'message' => 'បង្កើតគណនី Admin ក្នុងតារាង admins ជោគជ័យ',
+                'data'    => $admin,
+            ], 201);
+        }
+
         $user = User::create([
             'user_name'     => $data['user_name'],
             'email'         => $data['email'],
             'user_role'     => $data['user_role'],
-            'max_credit'    => $data['user_role'] === 'admin' ? 18 : ($data['max_credit'] ?? 18),
+            'max_credit'    => $data['max_credit'] ?? 18,
             'password_hash' => Hash::make($data['password'] ?? 'password123'),
         ]);
 
         return response()->json([
-            'message' => 'បង្កើតគណនីអ្នកប្រើប្រាស់ជោគជ័យ',
+            'message' => 'បង្កើតគណនីអ្នកប្រើប្រាស់ក្នុងតារាង users ជោគជ័យ',
             'data'    => $user,
         ], 201);
     }
@@ -423,12 +553,35 @@ class AdminManagementController extends Controller
     {
         $this->checkAdmin($request);
 
+        $table = $request->input('account_table');
+        if ($table === 'admins') {
+            $admin = Admin::findOrFail($id);
+            $data = $request->validate([
+                'user_name' => 'required|string|max:100',
+                'email'     => 'required|email|max:150|unique:admins,email,' . $id . '|unique:users,email',
+                'password'  => 'nullable|string|min:6',
+            ]);
+            $payload = [
+                'name'  => $data['user_name'],
+                'email' => $data['email'],
+            ];
+            if (!empty($data['password'])) {
+                $payload['password_hash'] = Hash::make($data['password']);
+            }
+            $admin->update($payload);
+
+            return response()->json([
+                'message' => 'កែប្រែគណនី Admin ជោគជ័យ',
+                'data'    => $admin,
+            ]);
+        }
+
         $user = User::where('user_id', $id)->firstOrFail();
 
         $data = $request->validate([
             'user_name'  => 'required|string|max:100',
-            'email'      => 'required|email|max:150|unique:users,email,' . $id . ',user_id',
-            'user_role'  => 'required|in:student,admin,instructor,applicant',
+            'email'      => 'required|email|max:150|unique:users,email,' . $id . ',user_id|unique:admins,email',
+            'user_role'  => 'required|in:student,instructor,applicant',
             'max_credit' => 'nullable|integer|min:0|max:36',
             'password'   => 'nullable|string|min:6',
         ]);
@@ -437,7 +590,7 @@ class AdminManagementController extends Controller
             'user_name'  => $data['user_name'],
             'email'      => $data['email'],
             'user_role'  => $data['user_role'],
-            'max_credit' => $data['user_role'] === 'admin' ? 18 : ($data['max_credit'] ?? 18),
+            'max_credit' => $data['max_credit'] ?? 18,
         ];
 
         if (!empty($data['password'])) {
@@ -456,14 +609,22 @@ class AdminManagementController extends Controller
     {
         $this->checkAdmin($request);
 
-        $user = User::where('user_id', $id)->firstOrFail();
+        $table = $request->query('account_table', $request->input('account_table'));
+        if ($table === 'admins') {
+            $admin = Admin::findOrFail($id);
+            if ($request->user() instanceof Admin && (int) $request->user()->id === (int) $admin->id) {
+                return response()->json([
+                    'error' => 'មិនអាចលុបគណនី Admin ដែលកំពុងប្រើប្រាស់បានទេ',
+                ], 422);
+            }
+            $admin->tokens()->delete();
+            $admin->delete();
 
-        if ((int) $request->user()->user_id === (int) $user->user_id) {
-            return response()->json([
-                'error' => 'មិនអាចលុបគណនីដែលកំពុងប្រើប្រាស់បានទេ',
-            ], 422);
+            return response()->json(['message' => 'លុបគណនី Admin ជោគជ័យ']);
         }
 
+        $user = User::where('user_id', $id)->firstOrFail();
+        $user->tokens()->delete();
         $user->delete();
 
         return response()->json(['message' => 'លុបគណនីអ្នកប្រើប្រាស់ជោគជ័យ']);

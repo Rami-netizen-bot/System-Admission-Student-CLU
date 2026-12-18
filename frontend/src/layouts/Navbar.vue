@@ -2,17 +2,12 @@
 import { computed, inject, ref, type Ref } from "vue";
 import { useRouter } from "vue-router";
 import api from "../services/api";
+import { clearAdminSession, getAdminUser } from "../services/authSession";
 
 const router = useRouter();
 const lang = inject<Ref<"EN" | "KM">>("lang", ref("EN"));
 
-const user = computed(() =>
-  JSON.parse(
-    localStorage.getItem("clu_user") ||
-      sessionStorage.getItem("clu_user") ||
-      "{}"
-  )
-);
+const user = computed(() => getAdminUser());
 
 const initials = computed(() => {
   const parts = String(user.value.user_name || "Admin").trim().split(/\s+/);
@@ -33,12 +28,8 @@ const signOut = async () => {
   } catch {
     // Ignore if token already expired
   } finally {
-    localStorage.removeItem("clu_token");
-    localStorage.removeItem("clu_user");
-    localStorage.removeItem("clu_admission");
-    sessionStorage.removeItem("clu_token");
-    sessionStorage.removeItem("clu_user");
-    router.push("/login");
+    clearAdminSession();
+    router.push("/login?role=admin");
   }
 };
 </script>
@@ -76,10 +67,6 @@ const signOut = async () => {
       <div class="spacer"></div>
 
       <div class="nav-actions">
-        <router-link to="/student/courses" class="pill-btn portal-switch">
-          {{ lang === "EN" ? "Student View" : "ទំព័រនិស្សិត" }}
-        </router-link>
-
         <button type="button" class="pill-btn" @click="toggleLang">
           {{ lang === "EN" ? "ខ្មែរ" : "EN" }}
         </button>

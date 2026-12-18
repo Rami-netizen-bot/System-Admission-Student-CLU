@@ -53,6 +53,46 @@ class ApplicationController extends Controller
         $program = $request->filled('program_id') ? Program::find($request->program_id) : null;
         $programName = $program?->name ?? $request->input('program_name') ?? 'Computer Science';
 
+        // Check 35-student capacity limit per program (counting ONLY admin-approved students)
+        $maxStudents = 35;
+        $currentCount = Admission::where('status', 'approved')
+            ->where(function ($q) use ($program, $programName) {
+                if ($program) {
+                    $q->where('program_id', $program->id)
+                        ->orWhere('program', $programName);
+                } else {
+                    $q->where('program', $programName);
+                }
+            })
+            ->count();
+
+        if ($currentCount >= $maxStudents) {
+            $availablePrograms = Program::where('status', 'active')
+                ->orderBy('id')
+                ->get()
+                ->map(function ($p) use ($maxStudents) {
+                    $cnt = Admission::where('status', 'approved')
+                        ->where(fn ($q) => $q->where('program_id', $p->id)->orWhere('program', $p->name))
+                        ->count();
+                    return [
+                        'id'               => $p->id,
+                        'name'             => $p->name,
+                        'registered_count' => $cnt,
+                        'max_students'     => $maxStudents,
+                        'remaining_seats'  => max(0, $maxStudents - $cnt),
+                    ];
+                })
+                ->filter(fn ($p) => $p['remaining_seats'] > 0)
+                ->values();
+
+            return response()->json([
+                'error'              => 'ជំនាញដែលអ្នកបានជ្រើសរើសបានពេញហើយ។ សូមមេត្តាជ្រើសរើសជំនាញផ្សេង',
+                'error_en'           => 'The program you selected is full (35/35). Please choose another available program.',
+                'is_program_full'    => true,
+                'available_programs' => $availablePrograms,
+            ], 422);
+        }
+
         $admission = DB::transaction(function () use ($request, $program, $programName) {
             $admission = Admission::create([
                 'application_no'  => 'CU' . date('Y') . random_int(10000, 99999),
@@ -117,7 +157,7 @@ class ApplicationController extends Controller
             return response()->json(['error' => 'សម្រាប់តែ Admin ប៉ុណ្ណោះ'], 403);
         }
 
-        $query = Admission::with(['programDetail', 'decider:user_id,user_name,email'])->latest();
+        $query = Admission::with(['programDetail', 'decider:id,name,email'])->latest();
         if ($request->filled('status')) {
             $query->where('status', $request->status);
         }
@@ -165,6 +205,26 @@ class ApplicationController extends Controller
         $admission = Admission::find($id);
         if (!$admission) {
             return response()->json(['error' => 'រកមិនឃើញពាក្យស្នើសុំទេ'], 404);
+        }
+
+        // Prevent approving beyond 35 approved students per program
+        if ($request->status === 'approved' && $admission->status !== 'approved') {
+            $approvedCount = Admission::where('status', 'approved')
+                ->where(function ($q) use ($admission) {
+                    if ($admission->program_id) {
+                        $q->where('program_id', $admission->program_id)
+                            ->orWhere('program', $admission->program);
+                    } else {
+                        $q->where('program', $admission->program);
+                    }
+                })
+                ->count();
+
+            if ($approvedCount >= 35) {
+                return response()->json([
+                    'error' => 'ជំនាញនេះបានពេញ ៣៥ នាក់រួចហើយ មិនអាចអនុម័តបន្ថែមទៀតបានទេ។',
+                ], 422);
+            }
         }
 
         $adminId = $request->user()->user_id;
