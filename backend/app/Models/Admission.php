@@ -15,7 +15,7 @@ class Admission extends Model
     protected $casts = ['dob' => 'date', 'decided_at' => 'datetime'];
 
     public function programDetail() { return $this->belongsTo(Program::class, 'program_id'); }
-    public function decider() { return $this->belongsTo(User::class, 'decided_by', 'user_id'); }
+    public function decider() { return $this->belongsTo(Admin::class, 'decided_by', 'id'); }
     public function documents() { return $this->hasMany(ApplicationDocument::class); }
     public function histories() { return $this->hasMany(ApplicationHistory::class); }
 }
