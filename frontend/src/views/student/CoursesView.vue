@@ -3,28 +3,13 @@ import { computed, inject, onMounted, ref, watch, type Ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import api from "../../services/api";
 import { getStudentUser } from "../../services/authSession";
+import CourseCard, { type CourseItem } from "../../components/Ui/CourseCard.vue";
 
 const router = useRouter();
 const route = useRoute();
 const lang = inject<Ref<"EN" | "KM">>("lang", ref("EN"));
 
-interface CourseCard {
-  id: number;
-  code: string;
-  title: string;
-  department: string;
-  instructor: string;
-  credits: number;
-  enrolled: number;
-  capacity: number;
-  schedule: string;
-  room: string;
-  status: "open" | "full" | "closed";
-  description: string;
-  fromApi: boolean;
-}
-
-const courses = ref<CourseCard[]>([]);
+const courses = ref<CourseItem[]>([]);
 const loading = ref(false);
 const errorMsg = ref("");
 const search = ref(String(route.query.q || ""));
@@ -34,7 +19,7 @@ const enrolledIds = ref<number[]>([]);
 const busyId = ref<number | null>(null);
 const feedback = ref("");
 const isError = ref(false);
-const activeCourse = ref<CourseCard | null>(null);
+const activeCourse = ref<CourseItem | null>(null);
 
 const dayNamesEn: Record<number, string> = {
   1: "Mon",
@@ -95,7 +80,7 @@ const programLabel = (name?: string) => {
   return lang.value === "KM" ? programTranslations[name] || name : name;
 };
 
-const normalizeCourse = (raw: any): CourseCard => {
+const normalizeCourse = (raw: any): CourseItem => {
   const cap = Math.min(35, Number(raw.capacity || 35));
   const enr = Number(raw.enrolled_count || 0);
   const firstSched = Array.isArray(raw.schedules) ? raw.schedules[0] : null;
@@ -176,27 +161,7 @@ const filteredCourses = computed(() => {
   });
 });
 
-const seatPercent = (c: CourseCard) =>
-  Math.min(100, Math.round((c.enrolled / Math.max(1, c.capacity)) * 100));
-
-const seatTone = (c: CourseCard) => {
-  if (c.status === "full" || c.enrolled >= c.capacity) return "red";
-  if (seatPercent(c) >= 80) return "gold";
-  return "green";
-};
-
-const statusText = (c: CourseCard) => {
-  if (c.status === "closed") return lang.value === "EN" ? "Closed" : "បានបិទ";
-  if (c.status === "full" || c.enrolled >= c.capacity) {
-    return lang.value === "EN" ? "Full" : "ចំនួនសិស្សក្នុងថ្នាក់";
-  }
-  if (seatPercent(c) >= 80) {
-    return lang.value === "EN" ? "Almost Full" : "ជិតពេញ";
-  }
-  return lang.value === "EN" ? "Open" : "បើកចុះឈ្មោះ";
-};
-
-const handleEnroll = async (course: CourseCard) => {
+const handleEnroll = async (course: CourseItem) => {
   if (enrolledIds.value.includes(course.id) || course.status !== "open") return;
   busyId.value = course.id;
   feedback.value = "";
@@ -359,89 +324,16 @@ onMounted(loadCourses);
 
     <!-- Course Cards Grid -->
     <section v-else class="courses-grid">
-      <article v-for="course in filteredCourses" :key="course.id" class="course-card">
-        <div class="card-top">
-          <div class="code-row">
-            <span class="course-code">{{ course.code }}</span>
-            <span class="credit-tag">
-              {{ course.credits }} {{ lang === "EN" ? "Credits" : "ក្រេឌីត" }}
-            </span>
-          </div>
-          <span class="status-pill" :class="seatTone(course)">
-            {{ statusText(course) }}
-          </span>
-        </div>
-
-        <h2 class="course-title">{{ course.title }}</h2>
-        <div class="course-dept">{{ course.department }}</div>
-        <p class="course-desc">{{ course.description }}</p>
-
-        <div class="meta-list">
-          <div class="meta-item">
-            <span class="meta-ic">👤</span>
-            <span>{{ course.instructor }}</span>
-          </div>
-          <div class="meta-item">
-            <span class="meta-ic">🕒</span>
-            <span>{{ course.schedule }}</span>
-          </div>
-          <div class="meta-item">
-            <span class="meta-ic">📍</span>
-            <span>{{ course.room }}</span>
-          </div>
-        </div>
-
-        <div class="seat-box">
-          <div class="seat-head">
-            <span>{{ lang === "EN" ? "Students in Class" : "ចំនួនសិស្សក្នុងថ្នាក់" }}</span>
-            <strong>{{ course.enrolled }} / {{ course.capacity }}</strong>
-          </div>
-          <div class="seat-track">
-            <div
-              class="seat-fill"
-              :class="seatTone(course)"
-              :style="{ width: `${seatPercent(course)}%` }"
-            ></div>
-          </div>
-        </div>
-
-        <div class="card-actions">
-          <button type="button" class="btn-outline" @click="activeCourse = course">
-            {{ lang === "EN" ? "View Details" : "មើលព័ត៌មានលម្អិត" }}
-          </button>
-
-          <button
-            v-if="enrolledIds.includes(course.id)"
-            type="button"
-            class="btn-enrolled"
-            disabled
-          >
-            {{ lang === "EN" ? "Enrolled ✓" : "បានចុះឈ្មោះ ✓" }}
-          </button>
-
-          <button
-            v-else
-            type="button"
-            class="btn-enroll"
-            :disabled="course.status !== 'open' || busyId === course.id"
-            @click="handleEnroll(course)"
-          >
-            {{
-              busyId === course.id
-                ? lang === "EN"
-                  ? "Enrolling..."
-                  : "កំពុងចុះឈ្មោះ..."
-                : course.status !== "open"
-                  ? lang === "EN"
-                    ? "Class Full"
-                    : "ចំនួនសិស្សក្នុងថ្នាក់"
-                  : lang === "EN"
-                    ? "Enroll Now"
-                    : "ចុះឈ្មោះរៀន"
-            }}
-          </button>
-        </div>
-      </article>
+      <CourseCard
+        v-for="course in filteredCourses"
+        :key="course.id"
+        :course="course"
+        :lang="lang"
+        :is-enrolled="enrolledIds.includes(course.id)"
+        :is-busy="busyId === course.id"
+        @view-details="activeCourse = $event"
+        @enroll="handleEnroll($event)"
+      />
     </section>
 
     <!-- Course Detail Modal -->

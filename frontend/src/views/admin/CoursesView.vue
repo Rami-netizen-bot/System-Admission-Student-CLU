@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from "vue";
 import api from "../../services/api";
+import CourseCard, {
+  type CourseItem,
+} from "../../components/Ui/CourseCard.vue";
 
 const courses = ref<any[]>([]);
 const programs = ref<any[]>([]);
@@ -46,6 +49,33 @@ const clampStudents = () => {
   if (form.capacity > 35) form.capacity = 35;
   if (form.capacity < 1 || Number.isNaN(form.capacity)) form.capacity = 1;
 };
+
+const previewCourse = computed<CourseItem>(() => {
+  const prog = programs.value.find(
+    (p: any) => String(p.id) === String(form.program_id),
+  );
+  const editingCourse = editingId.value
+    ? courses.value.find((c: any) => c.id === editingId.value)
+    : null;
+
+  return {
+    id: editingId.value || 0,
+    code: form.code.trim().toUpperCase() || "NEW101",
+    title: form.title.trim() || "New Course Title",
+    department: prog ? programLabel(prog.name) : "General Studies",
+    instructor: editingCourse?.instructor?.name || "Faculty TBA",
+    credits: Number(form.credits) || 3,
+    enrolled: Number(editingCourse?.enrolled_count ?? 0),
+    capacity: Math.min(35, Number(form.capacity) || 35),
+    schedule: "Schedule TBA",
+    room: "Main Campus",
+    status: editingCourse?.status || "open",
+    description:
+      editingCourse?.description ||
+      "Core academic course offered for the current semester at Chenla University.",
+    fromApi: true,
+  };
+});
 
 const loadData = async () => {
   try {
@@ -511,6 +541,10 @@ onMounted(loadData);
             }}
           </button>
         </form>
+        <div class="preview-section">
+          <p class="preview-label">Live Student Card Preview</p>
+          <CourseCard :course="previewCourse" :is-new-preview="!editingId" />
+        </div>
       </aside>
     </div>
   </div>
@@ -1091,4 +1125,18 @@ tbody tr.row-selected {
     grid-template-columns: 1fr;
   }
 }
+.preview-section {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #eee5df;
+}
+.preview-label {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #6e5e59;
+}
+
 </style>

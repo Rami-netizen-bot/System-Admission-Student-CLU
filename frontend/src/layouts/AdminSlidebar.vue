@@ -8,6 +8,7 @@ type IconKey =
   | 'overview'
   | 'applications'
   | 'courses'
+  | 'semesters'
   | 'requests'
   | 'schedules'
   | 'users'
@@ -42,6 +43,7 @@ const menuGroups: NavGroup[] = [
     labelKm: 'ការសិក្សា',
     items: [
       { to: '/admin/courses', en: 'Courses', km: 'មុខវិជ្ជា', icon: 'courses' },
+      { to: '/admin/semesters', en: 'Semesters', km: 'ឆមាសសិក្សា', icon: 'semesters' },
       { to: '/admin/requests', en: 'Requests', km: 'សំណើរដ្ឋបាល', icon: 'requests' },
       { to: '/admin/schedules', en: 'Schedules', km: 'កាលវិភាគ', icon: 'schedules' },
     ],
@@ -104,6 +106,10 @@ const menuGroups: NavGroup[] = [
             <svg v-else-if="item.icon === 'courses'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
               <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+            </svg>
+            <svg v-else-if="item.icon === 'semesters'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <polyline points="12 7 12 12 15 15" />
             </svg>
             <svg v-else-if="item.icon === 'requests'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <rect x="8" y="2" width="8" height="4" rx="1" />
