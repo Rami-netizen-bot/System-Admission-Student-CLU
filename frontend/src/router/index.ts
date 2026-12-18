@@ -6,6 +6,12 @@ import {
 import StudentLayout from "../layouts/StudentLayout.vue";
 // import MainLayout from "../layouts/MainLayout.vue";
 import AdminLayout from "../layouts/AdminLayout.vue";
+import {
+  getAdminToken,
+  getAdminUser,
+  getStudentToken,
+  getStudentUser,
+} from "../services/authSession";
 const routes: RouteRecordRaw[] = [
   { path: "/", redirect: "/login" },
   {
@@ -28,11 +34,11 @@ const routes: RouteRecordRaw[] = [
   { path: "/fees", redirect: "/student/fees" },
   { path: "/profile", redirect: "/student/profile" },
 
-  // Student Portal
+  // Student Portal (Normal User only)
   {
     path: "/student",
     component: StudentLayout,
-    meta: { requiresAuth: true },
+    meta: { requiresAuth: true, requiresStudent: true },
     children: [
       { path: "", redirect: "/student/courses" },
       {
@@ -170,8 +176,8 @@ const routes: RouteRecordRaw[] = [
     ],
   },
 
-  // Fallback so unknown URLs never show a blank screen
-  { path: "/:pathMatch(.*)*", redirect: "/student/courses" },
+  // Fallback so unknown URLs route to the user's proper portal
+  { path: "/:pathMatch(.*)*", redirect: "/login" },
 ];
 
 const router = createRouter({
@@ -180,20 +186,24 @@ const router = createRouter({
 });
 
 router.beforeEach((to) => {
-  const token =
-    localStorage.getItem("clu_token") || sessionStorage.getItem("clu_token");
-  const user = JSON.parse(
-    localStorage.getItem("clu_user") ||
-      sessionStorage.getItem("clu_user") ||
-      "{}",
-  );
-
-  if (to.meta.requiresAuth && !token) {
-    return "/login";
+  // Admin Portal routes use Admin Session ONLY (independent of Student tab)
+  if (to.meta.requiresAdmin) {
+    const adminToken = getAdminToken();
+    const adminUser = getAdminUser();
+    if (!adminToken || adminUser?.user_role !== "admin") {
+      return "/login?role=admin";
+    }
+    return;
   }
 
-  if (to.meta.requiresAdmin && user.user_role !== "admin") {
-    return "/student/courses";
+  // Student Portal routes use Normal User Session ONLY (independent of Admin tab)
+  if (to.meta.requiresStudent || to.meta.requiresAuth) {
+    const studentToken = getStudentToken();
+    const studentUser = getStudentUser();
+    if (!studentToken || studentUser?.user_role === "admin") {
+      return "/login";
+    }
+    return;
   }
 });
 

@@ -2,6 +2,7 @@
 import { computed, inject, onMounted, ref, watch, type Ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import api from "../../services/api";
+import { getStudentUser } from "../../services/authSession";
 
 const router = useRouter();
 const route = useRoute();
@@ -23,108 +24,9 @@ interface CourseCard {
   fromApi: boolean;
 }
 
-const fallbackCourses: CourseCard[] = [
-  {
-    id: 101,
-    code: "CS301",
-    title: "Algorithms & Data Structures",
-    department: "Computer Science",
-    instructor: "Dr. Sokha Meas",
-    credits: 3,
-    enrolled: 28,
-    capacity: 35,
-    schedule: "Mon & Wed · 08:00 – 09:30",
-    room: "Building B · Room 204",
-    status: "open",
-    description:
-      "Design and analysis of efficient algorithms including dynamic programming, graph traversal, and complexity proofs.",
-    fromApi: false,
-  },
-  {
-    id: 102,
-    code: "CS315",
-    title: "Database Systems & SQL",
-    department: "Computer Science",
-    instructor: "Prof. Dara Kem",
-    credits: 3,
-    enrolled: 31,
-    capacity: 35,
-    schedule: "Tue & Thu · 10:00 – 11:30",
-    room: "Lab C · Room 102",
-    status: "open",
-    description:
-      "Relational modeling, query optimization, indexing, transactions, and distributed database fundamentals.",
-    fromApi: false,
-  },
-  {
-    id: 103,
-    code: "CS340",
-    title: "Human-Computer Interaction",
-    department: "Information Technology",
-    instructor: "Ms. Sreypov Chhim",
-    credits: 3,
-    enrolled: 22,
-    capacity: 30,
-    schedule: "Mon & Wed · 13:30 – 15:00",
-    room: "Design Studio 3A",
-    status: "open",
-    description:
-      "User research, wireframing, Figma prototyping, accessibility standards, and usability evaluation.",
-    fromApi: false,
-  },
-  {
-    id: 104,
-    code: "IT220",
-    title: "Web Application Engineering",
-    department: "Information Technology",
-    instructor: "Mr. Virak Seng",
-    credits: 4,
-    enrolled: 35,
-    capacity: 35,
-    schedule: "Tue & Thu · 13:30 – 15:30",
-    room: "Lab A · Room 305",
-    status: "full",
-    description:
-      "Full-stack web development with Vue, TypeScript, Laravel REST APIs, authentication, and deployment.",
-    fromApi: false,
-  },
-  {
-    id: 105,
-    code: "BA210",
-    title: "Principles of Management",
-    department: "Business Administration",
-    instructor: "Dr. Bopha Lim",
-    credits: 3,
-    enrolled: 19,
-    capacity: 40,
-    schedule: "Fri · 08:00 – 11:00",
-    room: "Hall A · Room 110",
-    status: "open",
-    description:
-      "Organizational strategy, leadership principles, team operations, and decision-making in modern enterprises.",
-    fromApi: false,
-  },
-  {
-    id: 106,
-    code: "EN205",
-    title: "Academic & Technical Writing",
-    department: "English Literature",
-    instructor: "Mr. James Carter",
-    credits: 2,
-    enrolled: 24,
-    capacity: 30,
-    schedule: "Sat · 08:30 – 10:30",
-    room: "Building A · Room 208",
-    status: "open",
-    description:
-      "Structured research writing, technical documentation, citation standards, and professional presentations.",
-    fromApi: false,
-  },
-];
-
 const courses = ref<CourseCard[]>([]);
 const loading = ref(false);
-const isPreview = ref(false);
+const errorMsg = ref("");
 const search = ref(String(route.query.q || ""));
 const selectedDept = ref("All");
 const selectedStatus = ref<"all" | "open" | "full">("all");
@@ -134,6 +36,34 @@ const feedback = ref("");
 const isError = ref(false);
 const activeCourse = ref<CourseCard | null>(null);
 
+const dayNamesEn: Record<number, string> = {
+  1: "Mon",
+  2: "Tue",
+  3: "Wed",
+  4: "Thu",
+  5: "Fri",
+  6: "Sat",
+  7: "Sun",
+};
+
+const dayNamesKm: Record<number, string> = {
+  1: "ច័ន្ទ",
+  2: "អង្គារ",
+  3: "ពុធ",
+  4: "ព្រហស្បតិ៍",
+  5: "សុក្រ",
+  6: "សៅរ៍",
+  7: "អាទិត្យ",
+};
+
+const formatDay = (val?: number | string) => {
+  const num = Number(val);
+  if (!Number.isNaN(num) && num >= 1 && num <= 7) {
+    return lang.value === "EN" ? dayNamesEn[num] : dayNamesKm[num];
+  }
+  return val ? String(val) : "TBA";
+};
+
 watch(
   () => route.query.q,
   (val) => {
@@ -141,13 +71,7 @@ watch(
   }
 );
 
-const user = computed(() =>
-  JSON.parse(
-    localStorage.getItem("clu_user") ||
-      sessionStorage.getItem("clu_user") ||
-      "{}"
-  )
-);
+const user = computed(() => getStudentUser());
 
 const maxCredits = computed(() => Number(user.value.max_credit || 18));
 
@@ -157,54 +81,75 @@ const enrolledCredits = computed(() =>
     .reduce((sum, c) => sum + c.credits, 0)
 );
 
+const programTranslations: Record<string, string> = {
+  "Computer Science": "វិទ្យាសាស្ត្រកុំព្យូទ័រ",
+  "Information Technology": "ព័ត៌មានវិទ្យា",
+  "Business Administration": "គ្រប់គ្រងពាណិជ្ជកម្ម",
+  "Accounting & Finance": "គណនេយ្យ និងហិរញ្ញវត្ថុ",
+  "English Literature": "អក្សរសាស្ត្រអង់គ្លេស",
+  "Law & Public Administration": "នីតិសាស្ត្រ និងរដ្ឋបាលសាធារណៈ",
+};
+
+const programLabel = (name?: string) => {
+  if (!name) return lang.value === "EN" ? "General Studies" : "ទូទៅ";
+  return lang.value === "KM" ? programTranslations[name] || name : name;
+};
+
 const normalizeCourse = (raw: any): CourseCard => {
-  const cap = Number(raw.capacity || 35);
+  const cap = Math.min(35, Number(raw.capacity || 35));
   const enr = Number(raw.enrolled_count || 0);
   const firstSched = Array.isArray(raw.schedules) ? raw.schedules[0] : null;
+  const start = firstSched?.start_time ? String(firstSched.start_time).slice(0, 5) : "";
+  const end = firstSched?.end_time ? String(firstSched.end_time).slice(0, 5) : "";
   const schedLabel = firstSched
-    ? `${firstSched.day_of_week || "TBA"} · ${firstSched.start_time || ""}${
-        firstSched.end_time ? ` – ${firstSched.end_time}` : ""
-      }`
-    : "Schedule TBA";
+    ? `${formatDay(firstSched.day_of_week)} · ${start}${end ? ` – ${end}` : ""}`
+    : lang.value === "EN"
+      ? "Schedule TBA"
+      : "មិនទាន់កំណត់កាលវិភាគ";
+
+  const roomLabel = firstSched?.classroom
+    ? `${firstSched.classroom.building || ""} ${firstSched.classroom.room_number || ""}`.trim()
+    : firstSched?.room || (lang.value === "EN" ? "Room TBA" : "មិនទាន់កំណត់បន្ទប់");
 
   let status: "open" | "full" | "closed" = "open";
   if (raw.status === "closed") status = "closed";
   else if (raw.status === "full" || enr >= cap) status = "full";
 
+  const rawMajor = raw.program?.name || raw.department?.name || "";
+
   return {
     id: Number(raw.id),
     code: raw.code || `CRS-${raw.id}`,
     title: raw.title || "Untitled Course",
-    department: raw.department?.name || "General Studies",
-    instructor: raw.instructor?.name || "Faculty TBA",
+    department: programLabel(rawMajor),
+    instructor: raw.instructor?.name || (lang.value === "EN" ? "TBA" : "មិនទាន់កំណត់"),
     credits: Number(raw.credits || 3),
     enrolled: enr,
     capacity: cap,
     schedule: schedLabel,
-    room: firstSched?.room || "Main Campus",
+    room: roomLabel,
     status,
     description:
       raw.description ||
-      "Core academic course offered for the current semester at Chenla University.",
+      (raw.semester?.name
+        ? `${raw.semester.name} · ${programLabel(rawMajor)}`
+        : lang.value === "EN"
+          ? "Core academic course offered for the current semester at Chenla University."
+          : "មុខវិជ្ជាសិក្សាសម្រាប់ឆមាសបច្ចុប្បន្ននៅសាកលវិទ្យាល័យ ចេនឡា។"),
     fromApi: true,
   };
 };
 
 const loadCourses = async () => {
   loading.value = true;
+  errorMsg.value = "";
   try {
     const res = await api.get("/courses");
     const list = res.data?.data || res.data || [];
-    if (Array.isArray(list) && list.length > 0) {
-      courses.value = list.map(normalizeCourse);
-      isPreview.value = false;
-    } else {
-      courses.value = fallbackCourses;
-      isPreview.value = true;
-    }
-  } catch {
-    courses.value = fallbackCourses;
-    isPreview.value = true;
+    courses.value = Array.isArray(list) ? list.map(normalizeCourse) : [];
+  } catch (err: any) {
+    courses.value = [];
+    errorMsg.value = err?.response?.data?.error || "";
   } finally {
     loading.value = false;
   }
@@ -243,7 +188,7 @@ const seatTone = (c: CourseCard) => {
 const statusText = (c: CourseCard) => {
   if (c.status === "closed") return lang.value === "EN" ? "Closed" : "បានបិទ";
   if (c.status === "full" || c.enrolled >= c.capacity) {
-    return lang.value === "EN" ? "Full" : "ពេញកៅអី";
+    return lang.value === "EN" ? "Full" : "ចំនួនសិស្សក្នុងថ្នាក់";
   }
   if (seatPercent(c) >= 80) {
     return lang.value === "EN" ? "Almost Full" : "ជិតពេញ";
@@ -314,7 +259,7 @@ onMounted(loadCourses);
           {{
             lang === "EN"
               ? "Explore available classes, inspect schedules and seat counts, and enroll directly."
-              : "ស្វែងរកមុខវិជ្ជាដែលបើកបង្រៀន ពិនិត្យកាលវិភាគ និងចំនួនកៅអី រួចចុះឈ្មោះរៀនដោយផ្ទាល់។"
+              : "ស្វែងរកមុខវិជ្ជាដែលបើកបង្រៀន ពិនិត្យកាលវិភាគ និងចំនួនសិស្សក្នុងថ្នាក់ រួចចុះឈ្មោះរៀនដោយផ្ទាល់។"
           }}
         </p>
       </div>
@@ -342,34 +287,32 @@ onMounted(loadCourses);
       {{ feedback }}
     </div>
 
-    <div v-if="isPreview" class="preview-note">
+    <div v-if="!loading && courses.length === 0" class="preview-note">
       <span>ℹ️</span>
       <span>
         {{
-          lang === "EN"
-            ? "Showing sample catalog courses because no courses have been published in the database yet."
-            : "កំពុងបង្ហាញមុខវិជ្ជាគំរូ ដោយសារមិនទាន់មានទិន្នន័យមុខវិជ្ជាក្នុងមូលដ្ឋានទិន្នន័យនៅឡើយ។"
+          errorMsg ||
+          (lang === "EN"
+            ? "No courses have been added by Admin yet."
+            : "មិនទាន់មានមុខវិជ្ជាដែលបានបញ្ចូលដោយអ្នកគ្រប់គ្រងនៅឡើយទេ។")
         }}
       </span>
     </div>
 
-    <!-- Search & Filter Bar -->
+    <!-- Filter Bar -->
     <section class="filter-card">
       <div class="filter-top">
-        <div class="search-wrap">
-          <svg class="search-ic" width="16" height="16" viewBox="0 0 24 24" fill="none">
-            <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8" />
-            <path d="M20 20L16.5 16.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-          </svg>
-          <input
-            v-model="search"
-            type="text"
-            :placeholder="
-              lang === 'EN'
-                ? 'Search by code, course title, or instructor...'
-                : 'ស្វែងរកតាមកូដ ឈ្មោះមុខវិជ្ជា ឬឈ្មោះសាស្ត្រាចារ្យ...'
-            "
-          />
+        <div class="dept-pills">
+          <button
+            v-for="dept in departments"
+            :key="dept"
+            type="button"
+            class="dept-pill"
+            :class="{ active: selectedDept === dept }"
+            @click="selectedDept = dept"
+          >
+            {{ dept === "All" && lang === "KM" ? "គ្រប់មហាវិទ្យាល័យ" : dept }}
+          </button>
         </div>
 
         <div class="status-tabs">
@@ -395,22 +338,9 @@ onMounted(loadCourses);
             :class="{ active: selectedStatus === 'full' }"
             @click="selectedStatus = 'full'"
           >
-            {{ lang === "EN" ? "Full" : "ពេញកៅអី" }}
+            {{ lang === "EN" ? "Full" : "ចំនួនសិស្សក្នុងថ្នាក់" }}
           </button>
         </div>
-      </div>
-
-      <div class="dept-pills">
-        <button
-          v-for="dept in departments"
-          :key="dept"
-          type="button"
-          class="dept-pill"
-          :class="{ active: selectedDept === dept }"
-          @click="selectedDept = dept"
-        >
-          {{ dept === "All" && lang === "KM" ? "គ្រប់មហាវិទ្យាល័យ" : dept }}
-        </button>
       </div>
     </section>
 
@@ -463,7 +393,7 @@ onMounted(loadCourses);
 
         <div class="seat-box">
           <div class="seat-head">
-            <span>{{ lang === "EN" ? "Seat Availability" : "ចំនួនកៅអីសិក្សា" }}</span>
+            <span>{{ lang === "EN" ? "Students in Class" : "ចំនួនសិស្សក្នុងថ្នាក់" }}</span>
             <strong>{{ course.enrolled }} / {{ course.capacity }}</strong>
           </div>
           <div class="seat-track">
@@ -504,7 +434,7 @@ onMounted(loadCourses);
                 : course.status !== "open"
                   ? lang === "EN"
                     ? "Class Full"
-                    : "ពេញកៅអី"
+                    : "ចំនួនសិស្សក្នុងថ្នាក់"
                   : lang === "EN"
                     ? "Enroll Now"
                     : "ចុះឈ្មោះរៀន"
@@ -549,7 +479,7 @@ onMounted(loadCourses);
             <dd>{{ activeCourse.credits }}</dd>
           </div>
           <div>
-            <dt>{{ lang === "EN" ? "Seats" : "កៅអី" }}</dt>
+            <dt>{{ lang === "EN" ? "Students in Class" : "ចំនួនសិស្សក្នុងថ្នាក់" }}</dt>
             <dd>{{ activeCourse.enrolled }} / {{ activeCourse.capacity }}</dd>
           </div>
         </dl>
@@ -929,6 +859,7 @@ onMounted(loadCourses);
   line-height: 1.5;
   display: -webkit-box;
   -webkit-line-clamp: 2;
+  line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }

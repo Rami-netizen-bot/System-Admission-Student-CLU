@@ -5,8 +5,10 @@ import api from '../../services/api';
 const users = ref<any[]>([]);
 const search = ref('');
 const selectedRole = ref('');
+const activeGroup = ref<'all' | 'normal' | 'admin'>('all');
 
 const editingId = ref<number | null>(null);
+const editingTable = ref<'admins' | 'users'>('users');
 const saving = ref(false);
 const busyId = ref<number | null>(null);
 const feedback = ref('');
@@ -45,22 +47,34 @@ const rolePillClass = (role: string) => {
   return 'gray';
 };
 
+const adminUsersCount = computed(
+  () => users.value.filter((u) => (u.user_role || '').toLowerCase() === 'admin').length
+);
+
+const normalUsersCount = computed(
+  () => users.value.filter((u) => (u.user_role || '').toLowerCase() !== 'admin').length
+);
+
 const filteredUsers = computed(() =>
   users.value.filter((u) => {
     const q = search.value.trim().toLowerCase();
+    const role = (u.user_role || '').toLowerCase();
     const matchText =
       !q ||
       (u.user_name || '').toLowerCase().includes(q) ||
       (u.email || '').toLowerCase().includes(q);
+    const matchGroup =
+      activeGroup.value === 'all' ||
+      (activeGroup.value === 'admin' ? role === 'admin' : role !== 'admin');
     const matchRole =
-      !selectedRole.value ||
-      (u.user_role || '').toLowerCase() === selectedRole.value.toLowerCase();
-    return matchText && matchRole;
+      !selectedRole.value || role === selectedRole.value.toLowerCase();
+    return matchText && matchGroup && matchRole;
   })
 );
 
 const resetForm = () => {
   editingId.value = null;
+  editingTable.value = 'users';
   form.user_name = '';
   form.email = '';
   form.user_role = 'student';
@@ -70,6 +84,7 @@ const resetForm = () => {
 
 const startEdit = (user: any) => {
   editingId.value = user.user_id;
+  editingTable.value = user.account_table === 'admins' ? 'admins' : 'users';
   form.user_name = user.user_name || '';
   form.email = user.email || '';
   form.user_role = (user.user_role || 'student').toLowerCase();
@@ -100,7 +115,10 @@ const submitUser = async () => {
 
   try {
     if (editingId.value) {
-      await api.put(`/users/${editingId.value}`, payload);
+      await api.put(`/users/${editingId.value}`, {
+        ...payload,
+        account_table: editingTable.value,
+      });
       feedback.value = `Updated user ${payload.user_name}.`;
     } else {
       await api.post('/users', payload);
@@ -129,8 +147,9 @@ const deleteUser = async (user: any) => {
   isError.value = false;
 
   try {
-    await api.delete(`/users/${user.user_id}`);
-    if (editingId.value === user.user_id) resetForm();
+    const table = user.account_table === 'admins' ? 'admins' : 'users';
+    await api.delete(`/users/${user.user_id}`, { params: { account_table: table } });
+    if (editingId.value === user.user_id && editingTable.value === table) resetForm();
     feedback.value = `Deleted user ${user.user_name}.`;
     await loadUsers();
   } catch (err: any) {
@@ -158,6 +177,34 @@ onMounted(loadUsers);
       {{ feedback }}
     </p>
 
+    <!-- Separate Normal Users vs Admin Users Tabs -->
+    <div class="group-tabs">
+      <button
+        type="button"
+        class="group-tab"
+        :class="{ active: activeGroup === 'all' }"
+        @click="activeGroup = 'all'"
+      >
+        All Users ({{ users.length }})
+      </button>
+      <button
+        type="button"
+        class="group-tab"
+        :class="{ active: activeGroup === 'normal' }"
+        @click="activeGroup = 'normal'"
+      >
+        Normal Users / និស្សិត ({{ normalUsersCount }})
+      </button>
+      <button
+        type="button"
+        class="group-tab"
+        :class="{ active: activeGroup === 'admin' }"
+        @click="activeGroup = 'admin'"
+      >
+        Admin Users / អ្នកគ្រប់គ្រង ({{ adminUsersCount }})
+      </button>
+    </div>
+
     <!-- Top Search & Role Filter Row -->
     <div class="filters-bar">
       <input
@@ -176,9 +223,17 @@ onMounted(loadUsers);
 
     <!-- Two-Column Workspace -->
     <div class="workspace-grid">
-      <!-- Left Card: All Users Table -->
+      <!-- Left Card: Users Table -->
       <section class="panel-card">
-        <h2>All users</h2>
+        <h2>
+          {{
+            activeGroup === 'admin'
+              ? 'Admin users (អ្នកគ្រប់គ្រង)'
+              : activeGroup === 'normal'
+                ? 'Normal users (និស្សិត / បេក្ខជន)'
+                : 'All users'
+          }}
+        </h2>
 
         <div class="table-wrap">
           <table>
@@ -193,7 +248,7 @@ onMounted(loadUsers);
               </tr>
             </thead>
             <tbody>
-              <tr v-for="user in filteredUsers" :key="user.user_id">
+              <tr v-for="user in filteredUsers" :key="`${user.account_table || 'users'}-${user.user_id}`">
                 <td>{{ user.user_id }}</td>
                 <td class="username-col">{{ user.user_name }}</td>
                 <td>{{ user.email }}</td>
@@ -350,6 +405,32 @@ onMounted(loadUsers);
 }
 .feedback.error {
   color: #b2261f;
+}
+.group-tabs {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.group-tab {
+  padding: 9px 16px;
+  border-radius: 10px;
+  border: 1px solid #d8cdc6;
+  background: #ffffff;
+  color: #4a3a36;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.group-tab:hover {
+  background: #faf7f5;
+  border-color: #9e3321;
+}
+.group-tab.active {
+  background: #963424;
+  border-color: #963424;
+  color: #ffffff;
 }
 .filters-bar {
   display: grid;

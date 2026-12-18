@@ -13,7 +13,6 @@ const form = reactive({
   room_number: '',
   building: '',
   capacity: 60,
-  equipment: '',
 });
 
 const stats = computed(() => {
@@ -51,7 +50,6 @@ const resetForm = () => {
   form.room_number = '';
   form.building = '';
   form.capacity = 60;
-  form.equipment = '';
 };
 
 const startEdit = (room: any) => {
@@ -59,7 +57,6 @@ const startEdit = (room: any) => {
   form.room_number = room.room_number || '';
   form.building = room.building || '';
   form.capacity = Number(room.capacity || 60);
-  form.equipment = room.equipment || '';
   feedback.value = '';
   isError.value = false;
 };
@@ -74,7 +71,6 @@ const submitClassroom = async () => {
     room_number: form.room_number.trim(),
     building: form.building.trim(),
     capacity: Number(form.capacity),
-    equipment: form.equipment.trim() || null,
   };
 
   try {
@@ -127,7 +123,7 @@ onMounted(loadClassrooms);
   <div class="classrooms-admin">
     <div class="page-header">
       <h1>Classrooms</h1>
-      <p>Rooms, capacity and equipment.</p>
+      <p>Rooms and capacity.</p>
     </div>
 
     <p v-if="feedback" class="feedback" :class="{ error: isError }">
@@ -163,7 +159,6 @@ onMounted(loadClassrooms);
                 <th>Room</th>
                 <th>Building</th>
                 <th>Capacity</th>
-                <th>Equipment</th>
                 <th>Action</th>
               </tr>
             </thead>
@@ -172,7 +167,6 @@ onMounted(loadClassrooms);
                 <td class="room-col">{{ room.room_number }}</td>
                 <td>{{ room.building }}</td>
                 <td>{{ room.capacity }}</td>
-                <td>{{ room.equipment || '—' }}</td>
                 <td class="actions-cell">
                   <button
                     type="button"
@@ -246,16 +240,6 @@ onMounted(loadClassrooms);
               max="1000"
               placeholder="60"
               required
-            />
-          </div>
-
-          <div class="field">
-            <label for="room-equipment">Equipment</label>
-            <input
-              id="room-equipment"
-              v-model="form.equipment"
-              type="text"
-              placeholder="e.g. Projector, whiteboard"
             />
           </div>
 

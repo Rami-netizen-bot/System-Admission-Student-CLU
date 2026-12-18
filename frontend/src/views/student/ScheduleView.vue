@@ -6,7 +6,7 @@ import api from "../../services/api";
 const router = useRouter();
 const lang = inject<Ref<"EN" | "KM">>("lang", ref("EN"));
 
-type DayKey = "Mon" | "Tue" | "Wed" | "Thu" | "Fri" | "Sat";
+type DayKey = "Mon" | "Tue" | "Wed" | "Thu" | "Fri" | "Sat" | "Sun";
 
 interface ScheduleItem {
   id: number;
@@ -16,9 +16,13 @@ interface ScheduleItem {
   code: string;
   title: string;
   instructor: string;
+  instructorPhone: string;
+  instructorProgram: string;
   building: string;
   room: string;
-  type: "Lecture" | "Lab" | "Studio";
+  roomCapacity: number | null;
+  degree_level: string;
+  semester: string;
   tone: "maroon" | "gold" | "teal" | "blue";
 }
 
@@ -29,179 +33,140 @@ const days: { key: DayKey; en: string; km: string }[] = [
   { key: "Thu", en: "Thursday", km: "ព្រហស្បតិ៍" },
   { key: "Fri", en: "Friday", km: "សុក្រ" },
   { key: "Sat", en: "Saturday", km: "សៅរ៍" },
+  { key: "Sun", en: "Sunday", km: "អាទិត្យ" },
 ];
 
-const fallbackSchedules: ScheduleItem[] = [
-  {
-    id: 1,
-    day: "Mon",
-    start: "08:00",
-    end: "09:30",
-    code: "CS301",
-    title: "Algorithms & Data Structures",
-    instructor: "Dr. Sokha Meas",
-    building: "Building B",
-    room: "Room B204",
-    type: "Lecture",
-    tone: "maroon",
-  },
-  {
-    id: 2,
-    day: "Mon",
-    start: "13:30",
-    end: "15:00",
-    code: "CS340",
-    title: "Human-Computer Interaction",
-    instructor: "Ms. Sreypov Chhim",
-    building: "Design Studio",
-    room: "Studio 3A",
-    type: "Studio",
-    tone: "gold",
-  },
-  {
-    id: 3,
-    day: "Tue",
-    start: "10:00",
-    end: "11:30",
-    code: "CS315",
-    title: "Database Systems & SQL",
-    instructor: "Prof. Dara Kem",
-    building: "Lab C",
-    room: "Lab C102",
-    type: "Lab",
-    tone: "teal",
-  },
-  {
-    id: 4,
-    day: "Tue",
-    start: "13:30",
-    end: "15:30",
-    code: "IT220",
-    title: "Web Application Engineering",
-    instructor: "Mr. Virak Seng",
-    building: "Lab A",
-    room: "Lab A305",
-    type: "Lab",
-    tone: "blue",
-  },
-  {
-    id: 5,
-    day: "Wed",
-    start: "08:00",
-    end: "09:30",
-    code: "CS301",
-    title: "Algorithms & Data Structures",
-    instructor: "Dr. Sokha Meas",
-    building: "Building B",
-    room: "Room B204",
-    type: "Lecture",
-    tone: "maroon",
-  },
-  {
-    id: 6,
-    day: "Wed",
-    start: "13:30",
-    end: "15:00",
-    code: "CS340",
-    title: "Human-Computer Interaction",
-    instructor: "Ms. Sreypov Chhim",
-    building: "Design Studio",
-    room: "Studio 3A",
-    type: "Studio",
-    tone: "gold",
-  },
-  {
-    id: 7,
-    day: "Thu",
-    start: "10:00",
-    end: "11:30",
-    code: "CS315",
-    title: "Database Systems & SQL",
-    instructor: "Prof. Dara Kem",
-    building: "Lab C",
-    room: "Lab C102",
-    type: "Lab",
-    tone: "teal",
-  },
-  {
-    id: 8,
-    day: "Fri",
-    start: "08:00",
-    end: "11:00",
-    code: "BA210",
-    title: "Principles of Management",
-    instructor: "Dr. Bopha Lim",
-    building: "Building A",
-    room: "Hall A110",
-    type: "Lecture",
-    tone: "blue",
-  },
-  {
-    id: 9,
-    day: "Sat",
-    start: "08:30",
-    end: "10:30",
-    code: "EN205",
-    title: "Academic & Technical Writing",
-    instructor: "Mr. James Carter",
-    building: "Building A",
-    room: "Room A208",
-    type: "Lecture",
-    tone: "gold",
-  },
-];
+const degreeLabelsEn: Record<string, string> = {
+  bachelor: "Bachelor",
+  associate: "Associate",
+  master: "Master",
+};
+
+const degreeLabelsKm: Record<string, string> = {
+  bachelor: "បរិញ្ញាបត្រ",
+  associate: "បរិញ្ញាបត្ររង",
+  master: "បរិញ្ញាបត្រជាន់ខ្ពស់",
+};
+
+const programTranslations: Record<string, string> = {
+  "Computer Science": "វិទ្យាសាស្ត្រកុំព្យូទ័រ",
+  "Information Technology": "ព័ត៌មានវិទ្យា",
+  "Business Administration": "គ្រប់គ្រងពាណិជ្ជកម្ម",
+  "Accounting & Finance": "គណនេយ្យ និងហិរញ្ញវត្ថុ",
+  "English Literature": "អក្សរសាស្ត្រអង់គ្លេស",
+  "Law & Public Administration": "នីតិសាស្ត្រ និងរដ្ឋបាលសាធារណៈ",
+};
+
+const programLabel = (name?: string) => {
+  if (!name) return lang.value === "EN" ? "TBA" : "មិនទាន់កំណត់";
+  return lang.value === "KM" ? programTranslations[name] || name : name;
+};
+
+const degreeLabel = (level?: string) => {
+  const key = (level || "bachelor").toLowerCase();
+  return lang.value === "EN"
+    ? degreeLabelsEn[key] || level || "Bachelor"
+    : degreeLabelsKm[key] || level || "បរិញ្ញាបត្រ";
+};
 
 const schedules = ref<ScheduleItem[]>([]);
+const instructorsCount = ref(0);
+const classroomsCount = ref(0);
 const loading = ref(false);
-const isPreview = ref(false);
+const errorMsg = ref("");
 const viewMode = ref<"week" | "list">("week");
 const selectedDay = ref<DayKey | "All">("All");
 const selectedSession = ref<ScheduleItem | null>(null);
 
 const tones: ScheduleItem["tone"][] = ["maroon", "gold", "teal", "blue"];
 
-const normalizeDay = (val?: string): DayKey => {
-  const s = (val || "Mon").slice(0, 3).toLowerCase();
+const normalizeDay = (val?: number | string): DayKey => {
+  const num = Number(val);
+  if (!Number.isNaN(num) && num >= 1 && num <= 7) {
+    const map: Record<number, DayKey> = {
+      1: "Mon",
+      2: "Tue",
+      3: "Wed",
+      4: "Thu",
+      5: "Fri",
+      6: "Sat",
+      7: "Sun",
+    };
+    return map[num] || "Mon";
+  }
+  const s = String(val || "Mon").slice(0, 3).toLowerCase();
   if (s === "tue") return "Tue";
   if (s === "wed") return "Wed";
   if (s === "thu") return "Thu";
   if (s === "fri") return "Fri";
   if (s === "sat") return "Sat";
+  if (s === "sun") return "Sun";
   return "Mon";
 };
 
 const loadSchedules = async () => {
   loading.value = true;
+  errorMsg.value = "";
   try {
-    const res = await api.get("/course-schedules");
-    const list = res.data?.data || res.data || [];
-    if (Array.isArray(list) && list.length > 0) {
-      schedules.value = list.map((raw: any, idx: number) => ({
-        id: Number(raw.id || idx + 1),
-        day: normalizeDay(raw.day_of_week),
-        start: String(raw.start_time || "08:00").slice(0, 5),
-        end: String(raw.end_time || "09:30").slice(0, 5),
-        code: raw.course?.code || `CRS-${raw.course_id || idx + 1}`,
-        title: raw.course?.title || "Scheduled Class",
-        instructor: raw.course?.instructor?.name || "Faculty TBA",
-        building: raw.classroom?.building || "Building A",
-        room: raw.classroom?.room_number || raw.room || "Room TBA",
-        type: "Lecture",
-        tone: tones[idx % tones.length],
-      }));
-      isPreview.value = false;
+    const [schedRes, instRes, roomRes] = await Promise.all([
+      api.get("/course-schedules"),
+      api.get("/instructors").catch(() => ({ data: { data: [] } })),
+      api.get("/classrooms").catch(() => ({ data: { data: [] } })),
+    ]);
+    const list = schedRes.data?.data || schedRes.data || [];
+    const instList = instRes.data?.data || [];
+    const roomList = roomRes.data?.data || [];
+    instructorsCount.value = Array.isArray(instList) ? instList.length : 0;
+    classroomsCount.value = Array.isArray(roomList) ? roomList.length : 0;
+
+    if (Array.isArray(list)) {
+      schedules.value = list.map((raw: any, idx: number) => {
+        const inst = raw.instructor || raw.course?.instructor || null;
+        return {
+          id: Number(raw.id || idx + 1),
+          day: normalizeDay(raw.day_of_week),
+          start: String(raw.start_time || "08:00").slice(0, 5),
+          end: String(raw.end_time || "10:00").slice(0, 5),
+          code: raw.course?.code || "",
+          title: raw.subject_name || raw.course?.title || "Scheduled Class",
+          instructor: inst?.name || (lang.value === "EN" ? "TBA" : "មិនទាន់កំណត់"),
+          instructorPhone: inst?.phone || "",
+          instructorProgram: inst?.program?.name || "",
+          building: raw.classroom?.building || "—",
+          room: raw.classroom?.room_number || raw.room || "—",
+          roomCapacity: raw.classroom?.capacity ?? null,
+          degree_level: raw.degree_level || "bachelor",
+          semester: raw.course?.semester?.name || "",
+          tone: tones[idx % tones.length],
+        };
+      });
     } else {
-      schedules.value = fallbackSchedules;
-      isPreview.value = true;
+      schedules.value = [];
     }
-  } catch {
-    schedules.value = fallbackSchedules;
-    isPreview.value = true;
+  } catch (e: any) {
+    schedules.value = [];
+    errorMsg.value = e?.response?.data?.error || "";
   } finally {
     selectedSession.value = schedules.value[0] || null;
     loading.value = false;
   }
 };
+
+const uniqueCourseCount = computed(() => {
+  return new Set(schedules.value.map((s) => s.code || s.title)).size;
+});
+
+const totalStudyHours = computed(() => {
+  const totalMins = schedules.value.reduce((sum, s) => {
+    const [sh, sm] = s.start.split(":").map(Number);
+    const [eh, em] = s.end.split(":").map(Number);
+    if ([sh, sm, eh, em].some((n) => Number.isNaN(n))) return sum;
+    const diff = eh * 60 + em - (sh * 60 + sm);
+    return sum + (diff > 0 ? diff : 0);
+  }, 0);
+  const hrs = totalMins / 60;
+  return Number.isInteger(hrs) ? `${hrs}` : hrs.toFixed(1);
+});
 
 const visibleDays = computed(() =>
   selectedDay.value === "All"
@@ -220,14 +185,18 @@ const filteredList = computed(() =>
   )
 );
 
-const campusBuildings = [
-  { name: "Building A", labelEn: "Building A · Main Hall", labelKm: "អគារ A · សាលធំ" },
-  { name: "Building B", labelEn: "Building B · CS Wing", labelKm: "អគារ B · វិទ្យាសាស្ត្រកុំព្យូទ័រ" },
-  { name: "Lab A", labelEn: "Lab A · Web & Net", labelKm: "បន្ទប់ Lab A" },
-  { name: "Lab C", labelEn: "Lab C · Data Systems", labelKm: "បន្ទប់ Lab C" },
-  { name: "Design Studio", labelEn: "Design Studio 3A", labelKm: "ស្ទូឌីយោរចនា 3A" },
-  { name: "Library", labelEn: "24/7 Main Library", labelKm: "បណ្ណាល័យកណ្តាល" },
-];
+const campusBuildings = computed(() => {
+  const unique = Array.from(
+    new Set(schedules.value.map((s) => s.building).filter((b) => b && b !== "—"))
+  );
+  if (unique.length > 0) {
+    return unique.map((name) => ({ name, labelEn: name, labelKm: name }));
+  }
+  return [
+    { name: "Building A", labelEn: "Building A", labelKm: "អគារ A" },
+    { name: "Building B", labelEn: "Building B", labelKm: "អគារ B" },
+  ];
+});
 
 const dayLabel = (key: DayKey) => {
   const found = days.find((d) => d.key === key);
@@ -295,13 +264,14 @@ onMounted(loadSchedules);
       </div>
     </section>
 
-    <div v-if="isPreview" class="preview-note">
+    <div v-if="!loading && schedules.length === 0" class="preview-note">
       <span>ℹ️</span>
       <span>
         {{
-          lang === "EN"
-            ? "Showing sample weekly schedule until course schedules are published by the registrar."
-            : "កំពុងបង្ហាញកាលវិភាគគំរូ ដោយសារមិនទាន់មានកាលវិភាគផ្លូវការក្នុងមូលដ្ឋានទិន្នន័យនៅឡើយ។"
+          errorMsg ||
+          (lang === "EN"
+            ? "No course schedules have been added by Admin yet."
+            : "មិនទាន់មានកាលវិភាគសិក្សាដែលបានបញ្ចូលដោយអ្នកគ្រប់គ្រងនៅឡើយទេ។")
         }}
       </span>
     </div>
@@ -314,7 +284,11 @@ onMounted(loadSchedules);
         </span>
         <strong class="summary-val">{{ schedules.length }}</strong>
         <span class="summary-sub">
-          {{ lang === "EN" ? "Across 5 enrolled courses" : "សរុប ៥ មុខវិជ្ជា" }}
+          {{
+            lang === "EN"
+              ? `${uniqueCourseCount} subjects · ${instructorsCount} instructors · ${classroomsCount} rooms`
+              : `${uniqueCourseCount} មុខវិជ្ជា · ${instructorsCount} សាស្ត្រាចារ្យ · ${classroomsCount} បន្ទប់`
+          }}
         </span>
       </div>
 
@@ -322,9 +296,9 @@ onMounted(loadSchedules);
         <span class="summary-label">
           {{ lang === "EN" ? "STUDY HOURS / WEEK" : "ចំនួនម៉ោងសិក្សា / សប្តាហ៍" }}
         </span>
-        <strong class="summary-val">15.5 hrs</strong>
+        <strong class="summary-val">{{ totalStudyHours }} {{ lang === "EN" ? "hrs" : "ម៉ោង" }}</strong>
         <span class="summary-sub">
-          {{ lang === "EN" ? "Lectures, labs & design studio" : "ម៉ោងទ្រឹស្តី និងអនុវត្តផ្ទាល់" }}
+          {{ lang === "EN" ? "Synced from Admin schedule" : "ទិន្នន័យផ្ទាល់ពីប្រព័ន្ធអ្នកគ្រប់គ្រង" }}
         </span>
       </div>
 
@@ -333,10 +307,16 @@ onMounted(loadSchedules);
           {{ lang === "EN" ? "NEXT UPCOMING CLASS" : "ម៉ោងសិក្សាបន្ទាប់" }}
         </span>
         <strong class="summary-val">
-          {{ schedules[0]?.code || "CS301" }} · {{ schedules[0]?.start || "08:00" }}
+          {{ schedules[0] ? `${schedules[0].code || schedules[0].title} · ${schedules[0].start}` : "—" }}
         </strong>
         <span class="summary-sub">
-          {{ schedules[0]?.room || "Room B204" }} · {{ schedules[0]?.building || "Building B" }}
+          {{
+            schedules[0]
+              ? `${schedules[0].building} · ${schedules[0].room}`
+              : lang === "EN"
+                ? "No scheduled class yet"
+                : "មិនទាន់មានម៉ោងសិក្សា"
+          }}
         </span>
       </div>
     </section>
@@ -392,15 +372,25 @@ onMounted(loadSchedules);
               @click="selectedSession = item"
             >
               <div class="session-time">{{ item.start }} – {{ item.end }}</div>
-              <div class="session-code">{{ item.code }}</div>
+              <div v-if="item.code" class="session-code">{{ item.code }}</div>
               <div class="session-title">{{ item.title }}</div>
-              <div class="session-room">📍 {{ item.room }}</div>
+              <div class="session-room">🎓 {{ degreeLabel(item.degree_level) }}</div>
+              <div class="session-room">📚 {{ programLabel(item.instructorProgram) }}</div>
+              <div class="session-room">👤 {{ item.instructor }}</div>
+              <div class="session-room">📞 {{ item.instructorPhone || "—" }}</div>
+              <div class="session-room">
+                📍 {{ item.building }} {{ item.room }}
+                <span v-if="item.roomCapacity"> ({{ item.roomCapacity }})</span>
+              </div>
             </button>
           </div>
         </div>
 
         <!-- List Mode -->
         <div v-else class="list-stack">
+          <div v-if="filteredList.length === 0" class="empty-note">
+            {{ lang === "EN" ? "No classes scheduled." : "គ្មានម៉ោងសិក្សាទេ។" }}
+          </div>
           <button
             v-for="item in filteredList"
             :key="item.id"
@@ -415,11 +405,16 @@ onMounted(loadSchedules);
             </div>
             <div class="list-main">
               <div class="list-top">
-                <span class="code-pill" :class="item.tone">{{ item.code }}</span>
-                <span class="type-pill">{{ item.type }}</span>
+                <span v-if="item.code" class="code-pill" :class="item.tone">{{ item.code }}</span>
+                <span class="type-pill">{{ degreeLabel(item.degree_level) }}</span>
               </div>
               <div class="list-title">{{ item.title }}</div>
-              <div class="list-meta">👤 {{ item.instructor }} · 📍 {{ item.building }}, {{ item.room }}</div>
+              <div class="list-meta">
+                📚 {{ programLabel(item.instructorProgram) }} · 👤 {{ item.instructor }}
+              </div>
+              <div class="list-meta">
+                📞 {{ item.instructorPhone || "—" }} · 📍 {{ item.building }}, {{ item.room }}
+              </div>
             </div>
           </button>
         </div>
@@ -436,15 +431,25 @@ onMounted(loadSchedules);
 
         <div v-if="selectedSession" class="selected-box">
           <div class="selected-top">
-            <span class="code-pill" :class="selectedSession.tone">{{ selectedSession.code }}</span>
+            <span v-if="selectedSession.code" class="code-pill" :class="selectedSession.tone">{{ selectedSession.code }}</span>
             <span class="selected-time">
               {{ dayLabel(selectedSession.day) }} · {{ selectedSession.start }} – {{ selectedSession.end }}
             </span>
           </div>
           <h3>{{ selectedSession.title }}</h3>
           <div class="selected-details">
-            <div>👤 {{ selectedSession.instructor }}</div>
-            <div>🏢 {{ selectedSession.building }} · <strong>{{ selectedSession.room }}</strong></div>
+            <div>🎓 {{ degreeLabel(selectedSession.degree_level) }}</div>
+            <div>
+              👤 {{ selectedSession.instructor }}
+              <span v-if="selectedSession.instructorProgram"> · {{ programLabel(selectedSession.instructorProgram) }}</span>
+            </div>
+            <div v-if="selectedSession.instructorPhone">
+              📞 {{ selectedSession.instructorPhone }}
+            </div>
+            <div>
+              🏢 {{ selectedSession.building }} · <strong>{{ selectedSession.room }}</strong>
+              <span v-if="selectedSession.roomCapacity"> ({{ selectedSession.roomCapacity }} {{ lang === "EN" ? "seats" : "កៅអី" }})</span>
+            </div>
           </div>
         </div>
 
