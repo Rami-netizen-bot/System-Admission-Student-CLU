@@ -10,10 +10,12 @@ const departments = ref<any[]>([]);
 const search = ref('');
 const selectedDept = ref('');
 const selectedStatus = ref('');
-const busyId = ref<number | null>(null);
 const feedback = ref('');
+const isError = ref(false);
 
 const loadOverview = async () => {
+  feedback.value = '';
+  isError.value = false;
   try {
     const [appRes, courseRes, deptRes] = await Promise.all([
       api.get('/applications'),
@@ -24,6 +26,7 @@ const loadOverview = async () => {
     courses.value = courseRes.data.data || [];
     departments.value = deptRes.data.data || [];
   } catch (err: any) {
+    isError.value = true;
     feedback.value =
       err.response?.data?.message || 'Unable to load overview data.';
   }
@@ -56,27 +59,27 @@ const filteredApps = computed(() =>
   })
 );
 
-const seatCapacity = computed(() =>
+const studentCapacity = computed(() =>
   departments.value.map((d) => {
     const deptCourses = courses.value.filter(
       (c) => String(c.department_id) === String(d.id)
     );
-    const totalSeats = deptCourses.reduce(
+    const totalStudents = deptCourses.reduce(
       (sum, c) => sum + Number(c.capacity || 0),
       0
     );
-    const enrolledSeats = deptCourses.reduce(
+    const enrolledStudents = deptCourses.reduce(
       (sum, c) => sum + Number(c.enrolled_count || 0),
       0
     );
-    const pct = totalSeats
-      ? Math.min(100, Math.round((enrolledSeats / totalSeats) * 100))
+    const pct = totalStudents
+      ? Math.min(100, Math.round((enrolledStudents / totalStudents) * 100))
       : 0;
     return {
       id: d.id,
       name: d.name,
-      enrolled: enrolledSeats,
-      total: totalSeats,
+      enrolled: enrolledStudents,
+      total: totalStudents,
       pct,
     };
   })
@@ -85,11 +88,12 @@ const seatCapacity = computed(() =>
 const statusTone = (status: string) => {
   if (status === 'approved') return 'green';
   if (status === 'rejected') return 'red';
+  if (status === 'under_review') return 'blue';
   return 'gold';
 };
 
 const formatStatus = (status: string) => {
-  if (status === 'approved') return 'Admitted';
+  if (status === 'approved') return 'Approved';
   if (status === 'rejected') return 'Rejected';
   if (status === 'under_review') return 'Under review';
   return 'Pending';
@@ -103,39 +107,52 @@ const formatDate = (iso: string) => {
   });
 };
 
-const decide = async (id: number, status: 'approved' | 'rejected') => {
-  busyId.value = id;
-  feedback.value = '';
-  try {
-    await api.patch(`/applications/${id}/status`, { status });
-    await loadOverview();
-  } catch (err: any) {
-    feedback.value =
-      err.response?.data?.message || 'Failed to update application status.';
-  } finally {
-    busyId.value = null;
-  }
-};
+const escapeHtml = (val: unknown) =>
+  String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 
-const exportCsv = () => {
-  const rows = [
-    ['Application No', 'Applicant', 'Program', 'Submitted', 'Status'],
-    ...filteredApps.value.map((a) => [
-      a.application_no,
-      a.student_name,
-      a.program,
-      a.created_at,
-      a.status,
-    ]),
-  ];
-  const csv = rows
-    .map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
-    .join('\n');
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+const exportExcel = () => {
+  const headers = ['Application No', 'Applicant', 'Department / Program', 'Submitted', 'Status'];
+  const bodyRows = filteredApps.value
+    .map(
+      (a) =>
+        `<tr>` +
+        `<td>${escapeHtml(a.application_no)}</td>` +
+        `<td>${escapeHtml(a.student_name)}</td>` +
+        `<td>${escapeHtml(a.program)}</td>` +
+        `<td>${escapeHtml(a.created_at)}</td>` +
+        `<td>${escapeHtml(a.status)}</td>` +
+        `</tr>`
+    )
+    .join('');
+
+  const html =
+    `<html xmlns:o="urn:schemas-microsoft-com:office:office" ` +
+    `xmlns:x="urn:schemas-microsoft-com:office:excel" ` +
+    `xmlns="http://www.w3.org/TR/REC-html40">` +
+    `<head><meta charset="UTF-8" />` +
+    `<style>` +
+    `table { border-collapse: collapse; font-family: Arial, "Khmer OS Battambang", sans-serif; font-size: 13px; }` +
+    `th, td { border: 1px solid #cccccc; padding: 6px 10px; text-align: left; }` +
+    `th { background-color: #963424; color: #ffffff; font-weight: bold; }` +
+    `</style></head><body>` +
+    `<table><thead><tr>${headers.map((h) => `<th>${escapeHtml(h)}</th>`).join('')}</tr></thead>` +
+    `<tbody>${bodyRows}</tbody></table></body></html>`;
+
+  const blob = new Blob(['\uFEFF' + html], {
+    type: 'application/vnd.ms-excel;charset=utf-8;',
+  });
+  const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = 'clu-applications.csv';
+  link.href = url;
+  link.download = 'clu-applications.xls';
+  document.body.appendChild(link);
   link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 };
 
 onMounted(loadOverview);
@@ -143,46 +160,72 @@ onMounted(loadOverview);
 
 <template>
   <div class="overview-page">
-    <h1 class="page-title">Admissions overview</h1>
-    <p v-if="feedback" class="alert-msg">{{ feedback }}</p>
+    <!-- Hero Header -->
+    <header class="hero-header">
+      <div>
+        <span class="hero-kicker">ADMISSIONS CONSOLE · ២០២៦–២០២៧</span>
+        <h1 class="page-title">Admissions overview</h1>
+        <p class="page-sub">Review recent applicant submissions, approve admissions, and monitor class capacity.</p>
+      </div>
+      <button type="button" class="btn-export" @click="exportExcel">
+        <span>⬇</span>
+        <span>Export Excel</span>
+      </button>
+    </header>
+
+    <div v-if="feedback" class="alert-banner" :class="{ error: isError }">
+      <span class="alert-dot"></span>
+      <span>{{ feedback }}</span>
+    </div>
 
     <!-- 4 KPI Stat Cards -->
-    <div class="stats-grid">
-      <div class="stat-card">
-        <b>{{ stats.total.toLocaleString() }}</b>
-        <span>Applications</span>
+    <section class="stats-grid">
+      <div class="stat-card accent-maroon">
+        <span class="stat-label">Applications</span>
+        <strong class="stat-val">{{ stats.total.toLocaleString() }}</strong>
+        <span class="stat-foot">Total submitted</span>
       </div>
-      <div class="stat-card">
-        <b>{{ stats.pending.toLocaleString() }}</b>
-        <span>Pending review</span>
+      <div class="stat-card accent-gold">
+        <span class="stat-label">Pending review</span>
+        <strong class="stat-val">{{ stats.pending.toLocaleString() }}</strong>
+        <span class="stat-foot">Awaiting decision</span>
       </div>
-      <div class="stat-card">
-        <b>{{ stats.admitted.toLocaleString() }}</b>
-        <span>Admitted</span>
+      <div class="stat-card accent-green">
+        <span class="stat-label">Admitted</span>
+        <strong class="stat-val">{{ stats.admitted.toLocaleString() }}</strong>
+        <span class="stat-foot">Approved students</span>
       </div>
-      <div class="stat-card">
-        <b>{{ stats.openCourses.toLocaleString() }}</b>
-        <span>Open courses</span>
+      <div class="stat-card accent-blue">
+        <span class="stat-label">Open courses</span>
+        <strong class="stat-val">{{ stats.openCourses.toLocaleString() }}</strong>
+        <span class="stat-foot">Active this semester</span>
       </div>
-    </div>
+    </section>
 
     <!-- Two-Column Workspace -->
     <div class="workspace-grid">
-      <!-- Left: Recent Applications (Amber-Gold Card) -->
-      <section class="recent-card">
-        <div class="recent-head">
-          <h2>Recent applications</h2>
-          <button type="button" class="btn-rust" @click="exportCsv">
-            Export list
-          </button>
+      <!-- Left: Recent Applications -->
+      <section class="panel-card recent-card">
+        <div class="card-head">
+          <div>
+            <h2>Recent applications</h2>
+            <p class="card-sub">Search applicants or filter by department and status.</p>
+          </div>
+          <span class="count-pill">{{ filteredApps.length }} applicants</span>
         </div>
 
         <div class="filter-row">
-          <input
-            v-model="search"
-            type="text"
-            placeholder="Search applicant"
-          />
+          <div class="search-box">
+            <svg class="search-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input
+              v-model="search"
+              type="text"
+              placeholder="Search applicant name or ID..."
+            />
+          </div>
           <select v-model="selectedDept">
             <option value="">All departments</option>
             <option v-for="d in departments" :key="d.id" :value="d.name">
@@ -191,178 +234,329 @@ onMounted(loadOverview);
           </select>
           <select v-model="selectedStatus">
             <option value="">All statuses</option>
+            <option value="approved">Approved</option>
+            <option value="rejected">Rejected</option>
             <option value="pending">Pending</option>
             <option value="under_review">Under review</option>
-            <option value="approved">Admitted</option>
-            <option value="rejected">Rejected</option>
           </select>
         </div>
 
-        <div class="table-box">
+        <div class="table-wrap">
           <table>
             <thead>
               <tr>
                 <th>Applicant</th>
-                <th>Department</th>
+                <th>Department / Program</th>
                 <th>Submitted</th>
                 <th>Status</th>
-                <th>Action</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="app in filteredApps" :key="app.id">
                 <td>
-                  <strong>{{ app.student_name }}</strong>
+                  <div class="applicant-cell">
+                    <span class="avatar-dot">{{ (app.student_name || '?').slice(0, 1).toUpperCase() }}</span>
+                    <div>
+                      <div class="applicant-name">{{ app.student_name }}</div>
+                      <div class="applicant-no">{{ app.application_no || `ADM-${app.id}` }}</div>
+                    </div>
+                  </div>
                 </td>
-                <td>{{ app.program }}</td>
-                <td>{{ formatDate(app.created_at) }}</td>
+                <td>
+                  <span class="prog-chip">{{ app.program || '—' }}</span>
+                </td>
+                <td class="date-cell">{{ formatDate(app.created_at) }}</td>
                 <td>
                   <span class="pill" :class="statusTone(app.status)">
                     {{ formatStatus(app.status) }}
                   </span>
                 </td>
-                <td class="action-cell">
-                  <button
-                    type="button"
-                    class="btn-sm green"
-                    :disabled="busyId === app.id"
-                    @click="decide(app.id, 'approved')"
-                  >
-                    Approve
-                  </button>
-                  <button
-                    type="button"
-                    class="btn-sm red"
-                    :disabled="busyId === app.id"
-                    @click="decide(app.id, 'rejected')"
-                  >
-                    Reject
-                  </button>
-                </td>
               </tr>
               <tr v-if="!filteredApps.length">
-                <td colspan="5" class="empty-row">No applications found.</td>
+                <td colspan="4" class="empty-row">
+                  <div class="empty-box">
+                    <span class="empty-ic">📋</span>
+                    <strong>No applications found</strong>
+                    <span>New student applications will appear here automatically.</span>
+                  </div>
+                </td>
               </tr>
             </tbody>
           </table>
         </div>
       </section>
 
-      <!-- Right: Seat Capacity Card -->
-      <aside class="capacity-card">
-        <h2>Seat capacity</h2>
-
-        <div v-for="dept in seatCapacity" :key="dept.id" class="cap-item">
-          <div class="cap-top">
-            <span>{{ dept.name }}</span>
-            <span>{{ dept.enrolled }} / {{ dept.total }}</span>
+      <!-- Right: Student Capacity Card -->
+      <aside class="panel-card capacity-card">
+        <div class="cap-banner">
+          <div>
+            <h2>Student capacity</h2>
+            <p>Class capacity across departments</p>
           </div>
-          <div class="progress-track">
-            <div class="progress-fill" :style="{ width: dept.pct + '%' }"></div>
-          </div>
+          <span class="cap-ic">🎓</span>
         </div>
 
-        <p v-if="!seatCapacity.length" class="empty-cap">
-          No department course capacity data yet.
-        </p>
+        <div class="cap-body">
+          <div class="cap-list">
+            <div v-for="dept in studentCapacity" :key="dept.id" class="cap-item">
+              <div class="cap-row">
+                <span class="cap-name">{{ dept.name }}</span>
+                <span class="cap-num">
+                  <strong>{{ dept.enrolled }}</strong> / {{ dept.total }}
+                </span>
+              </div>
+              <div class="cap-track">
+                <div
+                  class="cap-fill"
+                  :class="dept.pct >= 90 ? 'red' : dept.pct >= 70 ? 'gold' : 'green'"
+                  :style="{ width: `${dept.pct}%` }"
+                ></div>
+              </div>
+            </div>
+            <div v-if="!studentCapacity.length" class="empty-cap">
+              No department course capacity data yet.
+            </div>
+          </div>
 
-        <button
-          type="button"
-          class="btn-manage"
-          @click="router.push('/admin/courses')"
-        >
-          Manage courses
-        </button>
+          <button
+            type="button"
+            class="btn-manage"
+            @click="router.push('/admin/courses')"
+          >
+            Manage courses →
+          </button>
+        </div>
       </aside>
     </div>
   </div>
 </template>
 
 <style scoped>
-.page-title {
-  font-size: 24px;
-  font-weight: 700;
-  margin: 0 0 16px;
-}
-.alert-msg {
-  color: #9e3321;
-  font-weight: 600;
-  margin-bottom: 12px;
-}
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 14px;
-  margin-bottom: 18px;
-}
-.stat-card {
-  background: #ffffff;
-  border: 1px solid #e3d9d4;
-  border-radius: 12px;
-  padding: 18px 20px;
-}
-.stat-card b {
-  display: block;
-  font-size: 26px;
-  font-weight: 700;
-  color: #2b1a17;
-}
-.stat-card span {
-  font-size: 13px;
-  color: #6e5e59;
-}
-.workspace-grid {
-  display: grid;
-  grid-template-columns: 2fr 1fr;
+.overview-page {
+  display: flex;
+  flex-direction: column;
   gap: 18px;
-  align-items: start;
 }
-.recent-card {
-  background: #dcaf4f;
-  border: 1px solid #d2a340;
-  border-radius: 14px;
-  padding: 22px 24px;
-}
-.recent-head {
+
+.hero-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 14px;
+  gap: 14px;
+  flex-wrap: wrap;
 }
-.recent-head h2,
-.capacity-card h2 {
+.hero-kicker {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #963424;
+  background: #fbeee9;
+  padding: 4px 10px;
+  border-radius: 999px;
+  margin-bottom: 6px;
+}
+.page-title {
   margin: 0;
-  font-size: 18px;
-  font-weight: 700;
+  font-size: 26px;
+  font-weight: 800;
+  color: #2b1a17;
 }
-.btn-rust {
-  background: #9e3321;
+.page-sub {
+  margin: 5px 0 0;
+  font-size: 13.5px;
+  color: #6e5e59;
+}
+
+.btn-export {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(135deg, #963424 0%, #7b1e22 100%);
   color: #ffffff;
   border: none;
-  border-radius: 9px;
-  padding: 10px 16px;
-  font-size: 13px;
-  font-weight: 600;
+  border-radius: 12px;
+  padding: 10px 20px;
+  font-size: 14px;
+  font-weight: 700;
   cursor: pointer;
+  box-shadow: 0 6px 16px rgba(150, 52, 36, 0.24);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
 }
-.filter-row {
-  display: grid;
-  grid-template-columns: 2fr 1fr 1fr;
+.btn-export:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 20px rgba(150, 52, 36, 0.3);
+}
+
+.alert-banner {
+  display: flex;
+  align-items: center;
   gap: 10px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 600;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #166534;
+}
+.alert-banner.error {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+.alert-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+/* KPI Grid */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.stat-card {
+  background: #ffffff;
+  border: 1px solid #e6ddd7;
+  border-top: 3px solid #cbbcb4;
+  border-radius: 14px;
+  padding: 15px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  box-shadow: 0 3px 12px rgba(43, 26, 23, 0.03);
+}
+.stat-card.accent-maroon {
+  border-top-color: #963424;
+}
+.stat-card.accent-gold {
+  border-top-color: #d97706;
+}
+.stat-card.accent-green {
+  border-top-color: #15803d;
+}
+.stat-card.accent-blue {
+  border-top-color: #1d4ed8;
+}
+.stat-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #7c6a63;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.stat-val {
+  font-size: 26px;
+  font-weight: 800;
+  color: #2b1a17;
+  line-height: 1.2;
+}
+.stat-foot {
+  font-size: 12px;
+  color: #94847d;
+}
+
+/* Workspace Grid */
+.workspace-grid {
+  display: grid;
+  grid-template-columns: 2.15fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+.panel-card {
+  background: #ffffff;
+  border: 1px solid #e6ddd7;
+  border-radius: 16px;
+  box-shadow: 0 6px 20px rgba(43, 26, 23, 0.04);
+}
+.recent-card {
+  padding: 20px 22px;
+}
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
   margin-bottom: 14px;
 }
-.filter-row input,
+.card-head h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: #2b1a17;
+}
+.card-sub {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: #82726b;
+}
+.count-pill {
+  background: #faf3ea;
+  border: 1px solid #ead8c3;
+  color: #8a4b14;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Filters */
+.filter-row {
+  display: grid;
+  grid-template-columns: 1.8fr 1fr 0.9fr;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.search-ic {
+  position: absolute;
+  left: 13px;
+  color: #9a8a82;
+  pointer-events: none;
+}
+.search-box input {
+  width: 100%;
+  height: 42px;
+  padding: 0 14px 0 38px;
+  background: #faf7f5;
+  border: 1px solid #dcd1ca;
+  border-radius: 10px;
+  font-size: 13.5px;
+  color: #2b1a17;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
 .filter-row select {
   height: 42px;
   padding: 0 12px;
-  border: 1px solid #d5c8b8;
+  background: #faf7f5;
+  border: 1px solid #dcd1ca;
   border-radius: 10px;
-  background: #ffffff;
   font-size: 13.5px;
+  color: #2b1a17;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
 }
-.table-box {
+.search-box input:focus,
+.filter-row select:focus {
+  border-color: #963424;
   background: #ffffff;
-  border-radius: 10px;
+  box-shadow: 0 0 0 3px rgba(150, 52, 36, 0.1);
+}
+
+/* Table */
+.table-wrap {
+  border: 1px solid #eee5df;
+  border-radius: 12px;
   overflow-x: auto;
 }
 table {
@@ -370,18 +564,65 @@ table {
   border-collapse: collapse;
   font-size: 13.5px;
 }
-th {
-  background: #faf7f5;
+thead th {
+  background: #e2a052;
+  color: #2b1a17;
   text-align: left;
-  padding: 12px;
-  border-bottom: 1px solid #e3d9d4;
   font-weight: 700;
+  padding: 12px 14px;
+  white-space: nowrap;
 }
-td {
-  padding: 12px;
-  border-bottom: 1px solid #e3d9d4;
+tbody td {
+  padding: 13px 14px;
+  border-bottom: 1px solid #f1e9e4;
+  vertical-align: middle;
 }
-.action-cell {
+tbody tr:last-child td {
+  border-bottom: none;
+}
+tbody tr:hover {
+  background: #fdfaf7;
+}
+.applicant-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.avatar-dot {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: #fbeee9;
+  color: #8b2619;
+  font-weight: 800;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.applicant-name {
+  font-weight: 700;
+  color: #1f1a17;
+}
+.applicant-no {
+  font-size: 11.5px;
+  color: #8c7b74;
+}
+.prog-chip {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  color: #5c504b;
+  background: #f5f1ee;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+.date-cell {
+  color: #6e5e59;
+  white-space: nowrap;
+}
+.actions-cell {
   white-space: nowrap;
 }
 .pill {
@@ -390,92 +631,222 @@ td {
   border-radius: 999px;
   padding: 2px 11px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
 }
 .pill.green {
-  color: #1f8a4d;
-  border-color: #1f8a4d;
-}
-.pill.red {
-  color: #b2261f;
-  border-color: #b2261f;
+  color: #15803d;
+  border-color: #86efac;
+  background: #f0fdf4;
 }
 .pill.gold {
-  color: #6b5200;
-  border-color: #8a6b00;
+  color: #a16207;
+  border-color: #fcd34d;
+  background: #fffbeb;
+}
+.pill.red {
+  color: #b91c1c;
+  border-color: #fca5a5;
+  background: #fef2f2;
+}
+.pill.blue {
+  color: #1d4ed8;
+  border-color: #93c5fd;
+  background: #eff6ff;
 }
 .btn-sm {
   background: #ffffff;
-  border: 1px solid;
-  border-radius: 8px;
-  padding: 7px 12px;
+  border: 1.5px solid;
+  border-radius: 9px;
+  padding: 6px 12px;
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
-  margin-right: 4px;
+  margin-right: 6px;
+  transition: all 0.14s ease;
+}
+.btn-sm:last-child {
+  margin-right: 0;
 }
 .btn-sm.green {
-  color: #1f8a4d;
-  border-color: #1f8a4d;
+  color: #15803d;
+  border-color: #15803d;
+}
+.btn-sm.green:hover:not(:disabled) {
+  background: #f0fdf4;
 }
 .btn-sm.red {
-  color: #b2261f;
-  border-color: #b2261f;
+  color: #b91c1c;
+  border-color: #b91c1c;
 }
+.btn-sm.red:hover:not(:disabled) {
+  background: #fef2f2;
+}
+.btn-sm:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.decided-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 700;
+  border: 1.5px solid;
+}
+.decided-badge.green {
+  color: #15803d;
+  border-color: #15803d;
+  background: #f0fdf4;
+}
+.decided-badge.red {
+  color: #b91c1c;
+  border-color: #b91c1c;
+  background: #fef2f2;
+}
+
+.empty-row {
+  padding: 34px 16px;
+}
+.empty-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  color: #7c6b64;
+  text-align: center;
+}
+.empty-ic {
+  font-size: 26px;
+}
+.empty-box strong {
+  font-size: 14.5px;
+  color: #2b1a17;
+}
+.empty-box span {
+  font-size: 12.5px;
+}
+
+/* Capacity Card */
 .capacity-card {
-  background: #ffffff;
-  border: 1px solid #e3d9d4;
-  border-radius: 14px;
-  padding: 20px;
+  overflow: hidden;
+  position: sticky;
+  top: 18px;
 }
-.cap-item {
-  border: 1px solid #e3d9d4;
-  border-radius: 12px;
-  padding: 14px;
-  margin-top: 12px;
-}
-.cap-top {
+.cap-banner {
+  background: linear-gradient(135deg, #963424 0%, #7b1e22 100%);
+  color: #ffffff;
+  padding: 16px 20px;
   display: flex;
   justify-content: space-between;
-  font-size: 13.5px;
-  font-weight: 600;
-  margin-bottom: 10px;
+  align-items: center;
 }
-.progress-track {
-  height: 11px;
-  background: #e3d9d4;
+.cap-banner h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+.cap-banner p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.82);
+}
+.cap-ic {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.18);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+}
+.cap-body {
+  padding: 18px 20px 20px;
+}
+.cap-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.cap-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+.cap-name {
+  font-weight: 700;
+  color: #2b1a17;
+}
+.cap-num {
+  color: #7c6a63;
+  font-size: 12.5px;
+}
+.cap-num strong {
+  color: #2b1a17;
+}
+.cap-track {
+  height: 7px;
   border-radius: 999px;
+  background: #f0e8e2;
   overflow: hidden;
 }
-.progress-fill {
+.cap-fill {
   height: 100%;
-  background: #9e3321;
   border-radius: 999px;
+  transition: width 0.25s ease;
+}
+.cap-fill.green {
+  background: #16a34a;
+}
+.cap-fill.gold {
+  background: #d97706;
+}
+.cap-fill.red {
+  background: #dc2626;
+}
+.empty-cap {
+  text-align: center;
+  color: #8c7b74;
+  font-size: 13px;
+  padding: 16px 0;
 }
 .btn-manage {
   width: 100%;
-  margin-top: 14px;
-  padding: 11px;
+  height: 44px;
+  border-radius: 11px;
+  border: 1.5px solid #963424;
   background: #ffffff;
-  border: 1px solid #b2261f;
-  color: #2b1a17;
-  border-radius: 10px;
-  font-size: 13.5px;
-  font-weight: 600;
+  color: #963424;
+  font-size: 14px;
+  font-weight: 700;
   cursor: pointer;
+  transition: all 0.15s ease;
 }
-.empty-row,
-.empty-cap {
-  text-align: center;
-  color: #6e5e59;
-  padding: 18px 0;
-  font-size: 13.5px;
+.btn-manage:hover {
+  background: #963424;
+  color: #ffffff;
 }
-@media (max-width: 1024px) {
+
+@media (max-width: 1100px) {
   .stats-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .workspace-grid,
+  .workspace-grid {
+    grid-template-columns: 1fr;
+  }
+  .capacity-card {
+    position: static;
+  }
+}
+@media (max-width: 640px) {
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
   .filter-row {
     grid-template-columns: 1fr;
   }

@@ -10,5 +10,5 @@ class Department extends Model
 
     public function programs()    { return $this->hasMany(Program::class); }
     public function courses()     { return $this->hasMany(Course::class); }
-    public function instructors() { return $this->hasMany(Instructor::class); }
+    public function instructors() { return $this->hasManyThrough(Instructor::class, Program::class); }
 }

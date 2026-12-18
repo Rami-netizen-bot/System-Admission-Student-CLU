@@ -74,6 +74,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/instructors', [AdminManagementController::class, 'instructors']);
     Route::post('/instructors', [AdminManagementController::class, 'storeInstructor']);
+    Route::put('/instructors/{id}', [AdminManagementController::class, 'updateInstructor']);
     Route::delete('/instructors/{id}', [AdminManagementController::class, 'destroyInstructor']);
 
     Route::get('/classrooms', [AdminManagementController::class, 'classrooms']);
@@ -83,6 +84,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/course-schedules', [AdminManagementController::class, 'schedules']);
     Route::post('/course-schedules', [AdminManagementController::class, 'storeSchedule']);
+    Route::put('/course-schedules/{id}', [AdminManagementController::class, 'updateSchedule']);
     Route::delete('/course-schedules/{id}', [AdminManagementController::class, 'destroySchedule']);
 
     Route::put('/site-settings', [AdminManagementController::class, 'saveSiteSettings']);

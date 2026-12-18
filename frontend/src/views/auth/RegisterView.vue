@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import AuthLayout, { type TrackKey } from "../../layouts/AuthLayout.vue";
 import api from "../../services/api";
+import { saveStudentSession } from "../../services/authSession";
 
 const router = useRouter();
 
@@ -14,6 +15,10 @@ interface ProgramOption {
   value: string;
   en: string;
   km: string;
+  registered_count?: number;
+  max_students?: number;
+  remaining_seats?: number;
+  is_full?: boolean;
 }
 
 const programTranslations: Record<string, string> = {
@@ -45,6 +50,16 @@ const degreeLevels: ProgramOption[] = [
 ];
 
 const departments = ref<ProgramOption[]>(defaultPrograms);
+
+const selectedProgramOption = computed(() =>
+  departments.value.find((d) => d.value === form.program) || null
+);
+const availablePrograms = computed(() =>
+  departments.value.filter((d) => !d.is_full && (d.remaining_seats ?? 35) > 0)
+);
+const isSelectedProgramFull = computed(() =>
+  Boolean(selectedProgramOption.value?.is_full)
+);
 
 const form = reactive({
   full_name: "",
@@ -202,11 +217,19 @@ const loadPrograms = async () => {
     const options: ProgramOption[] = Array.isArray(list)
       ? list
           .filter((p: any) => p?.name)
-          .map((p: any) => ({
-            value: p.name,
-            en: p.name,
-            km: p.name_km || programTranslations[p.name] || p.name,
-          }))
+          .map((p: any) => {
+            const reg = Number(p.registered_count ?? 0);
+            const max = Number(p.max_students ?? 35);
+            return {
+              value: p.name,
+              en: p.name,
+              km: p.name_km || programTranslations[p.name] || p.name,
+              registered_count: reg,
+              max_students: max,
+              remaining_seats: Math.max(0, max - reg),
+              is_full: Boolean(p.is_full ?? reg >= max),
+            };
+          })
       : [];
     if (options.length) {
       departments.value = options;
@@ -236,6 +259,12 @@ const handleDemoFill = () => {
 };
 
 const handleRegister = async () => {
+  if (isSelectedProgramFull.value) {
+    errorMessage.value =
+      "ជំនាញដែលអ្នកបានជ្រើសរើសបានពេញហើយ។ សូមមេត្តាជ្រើសរើសជំនាញផ្សេង";
+    return;
+  }
+
   const parsedIso = parseCambodiaDob(dobText.value);
   if (!parsedIso) {
     dobError.value = `សូមបញ្ចូលថ្ងៃ/ខែ/ឆ្នាំ (dd/mm/yyyy) ចាប់ពីឆ្នាំ 1900 ដល់ ${cambodiaToday.year}`;
@@ -250,8 +279,7 @@ const handleRegister = async () => {
 
   try {
     const { data } = await api.post("/register", form);
-    localStorage.setItem("clu_token", data.token);
-    localStorage.setItem("clu_user", JSON.stringify(data.user));
+    saveStudentSession(data.token, data.user, true);
     if (data.admission) {
       localStorage.setItem("clu_admission", JSON.stringify(data.admission));
     }
@@ -259,6 +287,9 @@ const handleRegister = async () => {
     router.push("/student/courses");
   } catch (err: any) {
     if (err.response?.status === 422) {
+      if (err.response.data?.is_program_full) {
+        await loadPrograms();
+      }
       fieldErrors.value = err.response.data.errors || {};
       errorMessage.value =
         err.response.data.message || "Please check the highlighted fields.";
@@ -480,7 +511,7 @@ onBeforeUnmount(() => {
 
           <div class="form-group">
             <label for="program">
-              {{ lang === "EN" ? "Preferred Program / Major" : "ជំនាញ / កម្មវិធីសិក្សា" }}
+              {{ lang === "EN" ? "Preferred Program (Max 35)" : "ជំនាញ / កម្មវិធីសិក្សា (អតិបរមា ៣៥ នាក់)" }}
             </label>
             <select id="program" v-model="form.program" required>
               <option value="" disabled>
@@ -493,6 +524,35 @@ onBeforeUnmount(() => {
             <span v-if="fieldErrors.program" class="field-error">
               {{ fieldErrors.program[0] }}
             </span>
+          </div>
+        </div>
+
+        <div v-if="isSelectedProgramFull" class="full-program-box">
+          <div class="full-msg">
+            ⚠️
+            {{
+              lang === "EN"
+                ? "The program you selected is full . Please choose another available program:"
+                : "ជំនាញដែលអ្នកបានជ្រើសរើសបានពេញហើយ។ សូមមេត្តាជ្រើសរើសជំនាញផ្សេង"
+            }}
+          </div>
+          <div v-if="availablePrograms.length" class="alt-pills">
+            <button
+              v-for="alt in availablePrograms"
+              :key="alt.value"
+              type="button"
+              class="alt-pill"
+              @click="form.program = alt.value; errorMessage = ''"
+            >
+              <span>{{ lang === "EN" ? alt.en : alt.km }}</span>
+              <small>
+                {{
+                  lang === "EN"
+                    ? `${alt.remaining_seats ?? 35} left`
+                    : `សល់ ${alt.remaining_seats ?? 35}`
+                }}
+              </small>
+            </button>
           </div>
         </div>
 
@@ -575,7 +635,11 @@ onBeforeUnmount(() => {
           {{ fieldErrors.terms[0] }}
         </span>
 
-        <button type="submit" class="btn-primary" :disabled="loading">
+        <button
+          type="submit"
+          class="btn-primary"
+          :disabled="loading || isSelectedProgramFull"
+        >
           <span>
             {{
               loading
@@ -752,6 +816,49 @@ onBeforeUnmount(() => {
   accent-color: #2563eb;
   width: 15px;
   height: 15px;
+}
+
+.full-program-box {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  padding: 0.75rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.full-msg {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #b91c1c;
+}
+
+.alt-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.alt-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #16a34a;
+  color: #166534;
+  font-size: 0.73rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.alt-pill small {
+  background: #dcfce7;
+  color: #15803d;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
 }
 
 .btn-primary {

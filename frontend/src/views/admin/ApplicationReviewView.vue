@@ -53,6 +53,7 @@ const remarks = ref('');
 const loading = ref(false);
 const saving = ref(false);
 const verifyingId = ref<number | null>(null);
+const previewDocId = ref<number | null>(null);
 const feedback = ref('');
 const isError = ref(false);
 
@@ -126,7 +127,21 @@ const resolveFileUrl = (url?: string) => {
   if (/^https?:\/\//i.test(url)) return url;
   const apiBase = String(api.defaults.baseURL || "http://127.0.0.1:8000/api");
   const origin = apiBase.replace(/\/api\/?$/, "");
-  return `${origin}${url.startsWith("/") ? "" : "/"}${url}`;
+  const normalized = url.replace(/^\/?storage\//i, "/files/");
+  return `${origin}${normalized.startsWith("/") ? "" : "/"}${normalized}`;
+};
+
+const isImageDoc = (doc: DocumentItem) => {
+  if (doc.doc_type === 'photo') return true;
+  return /\.(png|jpe?g|gif|webp|bmp|svg)(\?.*)?$/i.test(doc.file_url || '');
+};
+
+const isPdfDoc = (doc: DocumentItem) => {
+  return /\.pdf(\?.*)?$/i.test(doc.file_url || '');
+};
+
+const toggleDocPreview = (docId: number) => {
+  previewDocId.value = previewDocId.value === docId ? null : docId;
 };
 
 const loadApplication = async () => {
@@ -320,37 +335,59 @@ onMounted(loadApplication);
             No documents uploaded yet.
           </p>
           <ul v-else class="doc-list">
-            <li v-for="doc in application.documents" :key="doc.id" class="doc-item">
-              <div>
-                <div class="doc-title">{{ formatEvent(doc.doc_type) }}</div>
-                <a
-                  v-if="doc.file_url"
-                  :href="resolveFileUrl(doc.file_url)"
-                  target="_blank"
-                  rel="noopener"
-                  class="doc-link"
-                >
-                  Open file
-                </a>
+            <li v-for="doc in application.documents" :key="doc.id" class="doc-item-wrap">
+              <div class="doc-item">
+                <div>
+                  <div class="doc-title">{{ formatEvent(doc.doc_type) }}</div>
+                  <div v-if="doc.file_url" class="doc-links">
+                    <button
+                      type="button"
+                      class="doc-link-btn"
+                      @click="toggleDocPreview(doc.id)"
+                    >
+                      {{ previewDocId === doc.id ? 'Hide file' : 'Open file' }}
+                    </button>
+                  </div>
+                </div>
+                <div class="doc-actions">
+                  <Pill :tone="docTone(doc.status)">{{ doc.status }}</Pill>
+                  <button
+                    type="button"
+                    class="btn-sm green"
+                    :disabled="verifyingId === doc.id || doc.status === 'verified'"
+                    @click="verifyDoc(doc.id, 'verified')"
+                  >
+                    Verify
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-sm red"
+                    :disabled="verifyingId === doc.id || doc.status === 'rejected'"
+                    @click="verifyDoc(doc.id, 'rejected')"
+                  >
+                    Reject
+                  </button>
+                </div>
               </div>
-              <div class="doc-actions">
-                <Pill :tone="docTone(doc.status)">{{ doc.status }}</Pill>
-                <button
-                  type="button"
-                  class="btn-sm green"
-                  :disabled="verifyingId === doc.id || doc.status === 'verified'"
-                  @click="verifyDoc(doc.id, 'verified')"
-                >
-                  Verify
-                </button>
-                <button
-                  type="button"
-                  class="btn-sm red"
-                  :disabled="verifyingId === doc.id || doc.status === 'rejected'"
-                  @click="verifyDoc(doc.id, 'rejected')"
-                >
-                  Reject
-                </button>
+
+              <div v-if="previewDocId === doc.id && doc.file_url" class="doc-preview">
+                <img
+                  v-if="isImageDoc(doc)"
+                  :src="resolveFileUrl(doc.file_url)"
+                  :alt="formatEvent(doc.doc_type)"
+                  class="doc-preview-img"
+                />
+                <iframe
+                  v-else-if="isPdfDoc(doc)"
+                  :src="resolveFileUrl(doc.file_url)"
+                  :title="formatEvent(doc.doc_type)"
+                  class="doc-preview-pdf"
+                />
+                <div v-else class="doc-preview-fallback">
+                  <a :href="resolveFileUrl(doc.file_url)" target="_blank" rel="noopener" class="doc-link">
+                    Download / Open file ↗
+                  </a>
+                </div>
               </div>
             </li>
           </ul>
@@ -483,14 +520,18 @@ onMounted(loadApplication);
   flex-direction: column;
   gap: 10px;
 }
+.doc-item-wrap {
+  border: 1px solid #eee6e1;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #ffffff;
+}
 .doc-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding: 10px 12px;
-  border: 1px solid #eee6e1;
-  border-radius: 10px;
 }
 .doc-title,
 .history-event {
@@ -498,10 +539,55 @@ onMounted(loadApplication);
   font-weight: 600;
   color: #2b1a17;
 }
+.doc-links {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+.doc-sep {
+  color: #b4a79e;
+  font-size: 12px;
+}
+.doc-link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #9e3321;
+  text-decoration: underline;
+  cursor: pointer;
+}
 .doc-link {
   font-size: 12.5px;
   color: #9e3321;
   text-decoration: underline;
+}
+.doc-preview {
+  border-top: 1px solid #eee6e1;
+  background: #faf7f5;
+  padding: 12px;
+  display: flex;
+  justify-content: center;
+}
+.doc-preview-img {
+  max-width: 100%;
+  max-height: 460px;
+  border-radius: 8px;
+  border: 1px solid #e6ddd7;
+  object-fit: contain;
+  background: #ffffff;
+}
+.doc-preview-pdf {
+  width: 100%;
+  height: 540px;
+  border: 1px solid #e6ddd7;
+  border-radius: 8px;
+  background: #ffffff;
+}
+.doc-preview-fallback {
+  padding: 12px;
 }
 .doc-actions {
   display: flex;

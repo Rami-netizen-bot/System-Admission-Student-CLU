@@ -2,17 +2,12 @@
 import { computed, inject, onMounted, ref, type Ref } from "vue";
 import { useRouter } from "vue-router";
 import api from "../../services/api";
+import { getStudentUser } from "../../services/authSession";
 
 const router = useRouter();
 const lang = inject<Ref<"EN" | "KM">>("lang", ref("EN"));
 
-const user = computed(() =>
-  JSON.parse(
-    localStorage.getItem("clu_user") ||
-      sessionStorage.getItem("clu_user") ||
-      "{}"
-  )
-);
+const user = computed(() => getStudentUser());
 
 const admission = ref<any>(
   JSON.parse(localStorage.getItem("clu_admission") || "null")

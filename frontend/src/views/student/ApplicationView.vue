@@ -2,6 +2,7 @@
 import { computed, inject, onBeforeUnmount, onMounted, reactive, ref, type Ref } from "vue";
 import { useRouter } from "vue-router";
 import api from "../../services/api";
+import { getStudentUser } from "../../services/authSession";
 
 const router = useRouter();
 const lang = inject<Ref<"EN" | "KM">>("lang", ref("EN"));
@@ -10,6 +11,10 @@ interface ProgramItem {
   id: number;
   name: string;
   km: string;
+  registered_count: number;
+  max_students: number;
+  remaining_seats: number;
+  is_full: boolean;
 }
 
 const programTranslations: Record<string, string> = {
@@ -22,11 +27,21 @@ const programTranslations: Record<string, string> = {
 };
 
 const programs = ref<ProgramItem[]>([
-  { id: 1, name: "Computer Science", km: "វិទ្យាសាស្ត្រកុំព្យូទ័រ" },
-  { id: 2, name: "Information Technology", km: "ព័ត៌មានវិទ្យា" },
-  { id: 3, name: "Business Administration", km: "គ្រប់គ្រងពាណិជ្ជកម្ម" },
-  { id: 4, name: "Accounting & Finance", km: "គណនេយ្យ និងហិរញ្ញវត្ថុ" },
+  { id: 1, name: "Computer Science", km: "វិទ្យាសាស្ត្រកុំព្យូទ័រ", registered_count: 0, max_students: 35, remaining_seats: 35, is_full: false },
+  { id: 2, name: "Information Technology", km: "ព័ត៌មានវិទ្យា", registered_count: 0, max_students: 35, remaining_seats: 35, is_full: false },
+  { id: 3, name: "Business Administration", km: "គ្រប់គ្រងពាណិជ្ជកម្ម", registered_count: 0, max_students: 35, remaining_seats: 35, is_full: false },
+  { id: 4, name: "Accounting & Finance", km: "គណនេយ្យ និងហិរញ្ញវត្ថុ", registered_count: 0, max_students: 35, remaining_seats: 35, is_full: false },
 ]);
+
+const selectedProgram = computed(() =>
+  programs.value.find((p) => p.id === form.program_id) || null
+);
+
+const availablePrograms = computed(() =>
+  programs.value.filter((p) => !p.is_full && p.remaining_seats > 0)
+);
+
+const isSelectedProgramFull = computed(() => Boolean(selectedProgram.value?.is_full));
 
 const degreeLevels = [
   { value: "Bachelor", en: "Bachelor's Degree", km: "បរិញ្ញាបត្រ" },
@@ -34,9 +49,7 @@ const degreeLevels = [
   { value: "Master", en: "Master's Degree", km: "អនុបណ្ឌិត" },
 ];
 
-const user = JSON.parse(
-  localStorage.getItem("clu_user") || sessionStorage.getItem("clu_user") || "{}"
-);
+const user = getStudentUser();
 const nameParts = String(user.user_name || "").trim().split(/\s+/);
 
 const form = reactive({
@@ -314,12 +327,22 @@ const loadPrograms = async () => {
     const res = await api.get("/programs");
     const list = res.data?.data || res.data || [];
     if (Array.isArray(list) && list.length > 0) {
-      programs.value = list.map((p: any) => ({
-        id: Number(p.id),
-        name: p.name,
-        km: p.name_km || programTranslations[p.name] || p.name,
-      }));
-      form.program_id = programs.value[0].id;
+      programs.value = list.map((p: any) => {
+        const reg = Number(p.registered_count ?? 0);
+        const max = Number(p.max_students ?? 35);
+        const rem = Math.max(0, max - reg);
+        return {
+          id: Number(p.id),
+          name: p.name,
+          km: p.name_km || programTranslations[p.name] || p.name,
+          registered_count: reg,
+          max_students: max,
+          remaining_seats: rem,
+          is_full: Boolean(p.is_full ?? reg >= max),
+        };
+      });
+      const firstOpen = programs.value.find((p) => !p.is_full);
+      form.program_id = firstOpen ? firstOpen.id : programs.value[0].id;
     }
   } catch {
     // Keep fallback programs
@@ -336,6 +359,15 @@ const submitApplication = async () => {
     return;
   }
   form.date_of_birth = parsedIso;
+
+  if (isSelectedProgramFull.value) {
+    isError.value = true;
+    feedback.value =
+      lang.value === "EN"
+        ? "The program you selected is full (35/35). Please choose another available program."
+        : "ជំនាញដែលអ្នកបានជ្រើសរើសបានពេញហើយ។ សូមមេត្តាជ្រើសរើសជំនាញផ្សេង";
+    return;
+  }
 
   submitting.value = true;
   feedback.value = "";
@@ -383,8 +415,19 @@ const submitApplication = async () => {
       lang.value === "EN"
         ? `Application ${data.application_no} submitted with ${uploadedCount} document(s)! Sent to Admin for review.`
         : `បានដាក់ពាក្យស្នើសុំលេខ ${data.application_no} ព្រមទាំងឯកសារ ${uploadedCount} ច្បាប់ដោយជោគជ័យ!`;
+    await loadPrograms();
   } catch (err: any) {
     isError.value = true;
+    if (err.response?.data?.is_program_full) {
+      await loadPrograms();
+      feedback.value =
+        lang.value === "EN"
+          ? err.response.data.error_en ||
+            "The program you selected is full (40/40). Please choose another available program."
+          : err.response.data.error ||
+            "ជំនាញដែលអ្នកបានជ្រើសរើសបានពេញហើយ។ សូមមេត្តាជ្រើសរើសជំនាញផ្សេង";
+      return;
+    }
     const fields = err.response?.data?.fields;
     const firstFieldMsg = fields
       ? Object.values(fields).flat().filter(Boolean)[0]
@@ -615,7 +658,7 @@ onBeforeUnmount(() => {
       <!-- Program (Left) + Degree Level (Right) -->
       <div class="grid-2">
         <div class="field">
-          <label>{{ lang === "EN" ? "Preferred Program" : "ជំនាញសិក្សាដែលជ្រើសរើស" }}</label>
+          <label>{{ lang === "EN" ? "Preferred Program (Max 35Students)" : "ជំនាញសិក្សាដែលជ្រើសរើស (កំណត់ត្រឹម ៣៥ នាក់)" }}</label>
           <select v-model.number="form.program_id" required>
             <option v-for="p in programs" :key="p.id" :value="p.id">
               {{ lang === "EN" ? p.name : p.km }}
@@ -630,6 +673,45 @@ onBeforeUnmount(() => {
               {{ lang === "EN" ? lvl.en : lvl.km }}
             </option>
           </select>
+        </div>
+      </div>
+
+      <!-- Full Program Warning + Available Alternatives -->
+      <div v-if="isSelectedProgramFull" class="full-program-box">
+        <div class="full-msg">
+          ⚠️
+          {{
+            lang === "EN"
+              ? "The program you selected is already full (35/35). Please select another available program below:"
+              : "ជំនាញដែលអ្នកបានជ្រើសរើសបានពេញហើយ។ សូមមេត្តាជ្រើសរើសជំនាញផ្សេង"
+          }}
+        </div>
+        <div v-if="availablePrograms.length" class="alt-wrap">
+          <div class="alt-title">
+            {{
+              lang === "EN"
+                ? "Available programs (click to select):"
+                : "ជំនាញដែលមិនទាន់ពេញ (ចុចដើម្បីជ្រើសរើស)៖"
+            }}
+          </div>
+          <div class="alt-pills">
+            <button
+              v-for="alt in availablePrograms"
+              :key="alt.id"
+              type="button"
+              class="alt-pill"
+              @click="form.program_id = alt.id; isError = false; feedback = ''"
+            >
+              <span>{{ lang === "EN" ? alt.name : alt.km }}</span>
+              <small>
+                {{
+                  lang === "EN"
+                    ? `${alt.remaining_seats} seats left`
+                    : `នៅសល់ ${alt.remaining_seats} កៅអី`
+                }}
+              </small>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -780,7 +862,11 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="form-footer">
-        <button type="submit" class="btn-maroon" :disabled="submitting">
+        <button
+          type="submit"
+          class="btn-maroon"
+          :disabled="submitting || isSelectedProgramFull"
+        >
           {{
             submitting
               ? lang === "EN"
@@ -1203,6 +1289,56 @@ onBeforeUnmount(() => {
   font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
+}
+
+.full-program-box {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 12px;
+  padding: 0.95rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+.full-msg {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #b91c1c;
+}
+.alt-title {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #7f1d1d;
+  margin-bottom: 0.4rem;
+}
+.alt-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.alt-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.4rem 0.8rem;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #16a34a;
+  color: #166534;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.alt-pill:hover {
+  background: #f0fdf4;
+}
+.alt-pill small {
+  font-weight: 600;
+  color: #15803d;
+  background: #dcfce7;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
 }
 
 .form-footer {

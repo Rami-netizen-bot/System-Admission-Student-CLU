@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getAdminToken, getStudentToken } from './authSession';
 
 const api = axios.create({
   baseURL: 'http://127.0.0.1:8000/api',
@@ -9,8 +10,9 @@ const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
-  const token =
-    localStorage.getItem('clu_token') || sessionStorage.getItem('clu_token');
+  const isAdminRoute =
+    typeof window !== 'undefined' && window.location.pathname.startsWith('/admin');
+  const token = isAdminRoute ? getAdminToken() : getStudentToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }

@@ -2,22 +2,16 @@
 import { computed } from "vue";
 import { useRouter } from "vue-router";
 import api from "../services/api";
+import { clearStudentSession, getStudentUser } from "../services/authSession";
 
 const router = useRouter();
-const user = computed(() =>
-  JSON.parse(
-    localStorage.getItem("clu_user") ||
-      sessionStorage.getItem("clu_user") ||
-      "{}",
-  ),
-);
+const user = computed(() => getStudentUser());
 
 const logout = async () => {
   try {
     await api.post("/logout");
   } finally {
-    localStorage.clear();
-    sessionStorage.clear();
+    clearStudentSession();
     router.push("/login");
   }
 };

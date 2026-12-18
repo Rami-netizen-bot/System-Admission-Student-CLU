@@ -55,7 +55,7 @@ const statusLabel = computed(() => {
     return props.lang === "EN" ? "Closed" : "បានបិទ";
   }
   if (props.course.status === "full" || props.course.enrolled >= props.course.capacity) {
-    return props.lang === "EN" ? "Full" : "ពេញកៅអី";
+    return props.lang === "EN" ? "Full" : "ចំនួនសិស្សក្នុងថ្នាក់";
   }
   if (seatPercent.value >= 80) {
     return props.lang === "EN" ? "Almost Full" : "ជិតពេញ";
@@ -102,7 +102,7 @@ const statusLabel = computed(() => {
 
     <div class="seat-box">
       <div class="seat-head">
-        <span>{{ lang === "EN" ? "Seat Availability" : "ចំនួនកៅអីសិក្សា" }}</span>
+        <span>{{ lang === "EN" ? "Students in Class" : "ចំនួនសិស្សក្នុងថ្នាក់" }}</span>
         <strong>{{ course.enrolled }} / {{ course.capacity }}</strong>
       </div>
       <div class="seat-track">
@@ -138,7 +138,7 @@ const statusLabel = computed(() => {
             : course.status !== "open"
               ? lang === "EN"
                 ? "Class Full"
-                : "ពេញកៅអី"
+                : "ចំនួនសិស្សក្នុងថ្នាក់"
               : lang === "EN"
                 ? "Enroll Now"
                 : "ចុះឈ្មោះរៀន"
@@ -260,6 +260,7 @@ const statusLabel = computed(() => {
   line-height: 1.5;
   display: -webkit-box;
   -webkit-line-clamp: 2;
+  line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }

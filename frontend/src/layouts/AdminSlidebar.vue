@@ -3,90 +3,347 @@ import { inject, ref, type Ref } from 'vue';
 
 const lang = inject<Ref<'EN' | 'KM'>>('lang', ref('EN'));
 
-const menuItems = [
-  { to: '/admin/dashboard', en: 'Dashboard', km: 'ផ្ទាំងគ្រប់គ្រង' },
-  { to: '/admin/overview', en: 'Overview', km: 'ទិដ្ឋភាពទូទៅ' },
-  { to: '/admin/applications', en: 'Applications', km: 'ពាក្យស្នើសុំ' },
-  { to: '/admin/courses', en: 'Courses', km: 'មុខវិជ្ជា' },
-  { to: '/admin/semesters', en: 'Semesters', km: 'ឆមាសសិក្សា' },
-  { to: '/admin/requests', en: 'Requests', km: 'សំណើរដ្ឋបាល' },
-  { to: '/admin/schedules', en: 'Schedules', km: 'កាលវិភាគ' },
-  { to: '/admin/reports', en: 'Reports', km: 'របាយការណ៍' },
-  { to: '/admin/settings', en: 'Settings', km: 'ការកំណត់' },
+type IconKey =
+  | 'dashboard'
+  | 'overview'
+  | 'applications'
+  | 'courses'
+  | 'semesters'
+  | 'requests'
+  | 'schedules'
+  | 'users'
+  | 'reports'
+  | 'settings';
+
+interface NavItem {
+  to: string;
+  en: string;
+  km: string;
+  icon: IconKey;
+}
+
+interface NavGroup {
+  labelEn: string;
+  labelKm: string;
+  items: NavItem[];
+}
+
+const menuGroups: NavGroup[] = [
+  {
+    labelEn: 'MAIN',
+    labelKm: 'ទូទៅ',
+    items: [
+      { to: '/admin/dashboard', en: 'Dashboard', km: 'ផ្ទាំងគ្រប់គ្រង', icon: 'dashboard' },
+      { to: '/admin/overview', en: 'Overview', km: 'ទិដ្ឋភាពទូទៅ', icon: 'overview' },
+      { to: '/admin/applications', en: 'Applications', km: 'ពាក្យស្នើសុំ', icon: 'applications' },
+    ],
+  },
+  {
+    labelEn: 'ACADEMIC',
+    labelKm: 'ការសិក្សា',
+    items: [
+      { to: '/admin/courses', en: 'Courses', km: 'មុខវិជ្ជា', icon: 'courses' },
+      { to: '/admin/semesters', en: 'Semesters', km: 'ឆមាសសិក្សា', icon: 'semesters' },
+      { to: '/admin/requests', en: 'Requests', km: 'សំណើរដ្ឋបាល', icon: 'requests' },
+      { to: '/admin/schedules', en: 'Schedules', km: 'កាលវិភាគ', icon: 'schedules' },
+    ],
+  },
+  {
+    labelEn: 'SYSTEM',
+    labelKm: 'ប្រព័ន្ធ',
+    items: [
+      { to: '/admin/users', en: 'Users', km: 'អ្នកប្រើប្រាស់', icon: 'users' },
+      { to: '/admin/reports', en: 'Reports', km: 'របាយការណ៍', icon: 'reports' },
+      { to: '/admin/settings', en: 'Settings', km: 'ការកំណត់', icon: 'settings' },
+    ],
+  },
 ];
 </script>
 
 <template>
   <aside class="admin-sidebar">
-    <router-link
-      v-for="item in menuItems"
-      :key="item.to"
-      :to="item.to"
-      active-class="active"
-    >
-      {{ lang === 'EN' ? item.en : item.km }}
-    </router-link>
+    <div class="sidebar-badge">
+      <span class="badge-icon" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          <path d="m9 12 2 2 4-4" />
+        </svg>
+      </span>
+      <div class="badge-copy">
+        <strong>{{ lang === 'EN' ? 'Admin Portal' : 'ប្រព័ន្ធអ្នកគ្រប់គ្រង' }}</strong>
+        <span>{{ lang === 'EN' ? 'Chenla University' : 'សាកលវិទ្យាល័យ ចេនឡា' }}</span>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav" aria-label="Admin Navigation">
+      <div v-for="group in menuGroups" :key="group.labelEn" class="nav-group">
+        <div class="group-label">
+          {{ lang === 'EN' ? group.labelEn : group.labelKm }}
+        </div>
+        <router-link
+          v-for="item in group.items"
+          :key="item.to"
+          :to="item.to"
+          class="nav-link"
+          active-class="active"
+        >
+          <span class="icon-box" aria-hidden="true">
+            <svg v-if="item.icon === 'dashboard'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="9" rx="1.5" />
+              <rect x="14" y="3" width="7" height="5" rx="1.5" />
+              <rect x="14" y="12" width="7" height="9" rx="1.5" />
+              <rect x="3" y="16" width="7" height="5" rx="1.5" />
+            </svg>
+            <svg v-else-if="item.icon === 'overview'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21.21 15.89A10 10 0 1 1 8 2.83" />
+              <path d="M22 12A10 10 0 0 0 12 2v10z" />
+            </svg>
+            <svg v-else-if="item.icon === 'applications'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+              <path d="m9 15 2 2 4-4" />
+            </svg>
+            <svg v-else-if="item.icon === 'courses'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+            </svg>
+            <svg v-else-if="item.icon === 'semesters'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <polyline points="12 7 12 12 15 15" />
+            </svg>
+            <svg v-else-if="item.icon === 'requests'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="8" y="2" width="8" height="4" rx="1" />
+              <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+              <path d="M9 12h6" />
+              <path d="M9 16h6" />
+            </svg>
+            <svg v-else-if="item.icon === 'schedules'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="18" rx="2" />
+              <line x1="16" y1="2" x2="16" y2="6" />
+              <line x1="8" y1="2" x2="8" y2="6" />
+              <line x1="3" y1="10" x2="21" y2="10" />
+            </svg>
+            <svg v-else-if="item.icon === 'users'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+            <svg v-else-if="item.icon === 'reports'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="20" x2="18" y2="10" />
+              <line x1="12" y1="20" x2="12" y2="4" />
+              <line x1="6" y1="20" x2="6" y2="14" />
+            </svg>
+            <svg v-else width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+          </span>
+          <span class="nav-text">{{ lang === 'EN' ? item.en : item.km }}</span>
+          <span class="active-dot" aria-hidden="true"></span>
+        </router-link>
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <span>{{ lang === 'EN' ? 'Academic Year 2026–2027' : 'ឆ្នាំសិក្សា ២០២៦–២០២៧' }}</span>
+    </div>
   </aside>
 </template>
 
 <style scoped>
 .admin-sidebar {
-  background: #ffffff;
-  border-right: 1px solid #e3d9d4;
-  padding: 16px 12px;
+  background: linear-gradient(180deg, #ffffff 0%, #fcfaf8 100%);
+  border-right: 1px solid #e7dfd8;
+  padding: 18px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sidebar-badge {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: linear-gradient(135deg, #fdf6ef 0%, #f9ece4 100%);
+  border: 1px solid #edd9cd;
+  border-radius: 13px;
+}
+
+.badge-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #963424;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 4px 10px rgba(150, 52, 36, 0.22);
+}
+
+.badge-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.badge-copy strong {
+  font-size: 13px;
+  font-weight: 800;
+  color: #2b1a17;
+  line-height: 1.25;
+}
+
+.badge-copy span {
+  font-size: 11px;
+  font-weight: 600;
+  color: #8c6d63;
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex: 1;
+}
+
+.nav-group {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
-.admin-sidebar a {
+
+.group-label {
+  padding: 0 10px 4px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #a18f87;
+  text-transform: uppercase;
+}
+
+.nav-link {
   position: relative;
-  display: block;
-  padding: 11px 16px;
-  font-size: 14.5px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 11px;
+  font-size: 14px;
   font-weight: 600;
   color: #4a3a36;
   text-decoration: none;
-  border-radius: 10px;
-  transition: background-color 0.15s, color 0.15s;
+  border-radius: 12px;
+  transition: background-color 0.16s ease, color 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease;
 }
-.admin-sidebar a:hover {
-  background: #faf7f5;
+
+.icon-box {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: #f5f0ec;
+  color: #7c5c53;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 0.16s ease, color 0.16s ease;
 }
-.admin-sidebar a.active {
-  background: #f3dcd6;
-  color: #8f2214;
+
+.nav-text {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.admin-sidebar a.active::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 4px;
-  bottom: 4px;
-  width: 4px;
-  background: #9e3322;
-  border-radius: 2px;
+
+.active-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: transparent;
+  transition: background-color 0.16s ease;
 }
+
+.nav-link:hover {
+  background: #f8f2ed;
+  color: #2b1a17;
+  transform: translateX(2px);
+}
+
+.nav-link:hover .icon-box {
+  background: #efe3dc;
+  color: #963424;
+}
+
+.nav-link.active {
+  background: linear-gradient(135deg, #963424 0%, #7b1e22 100%);
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 6px 16px rgba(150, 52, 36, 0.25);
+  transform: none;
+}
+
+.nav-link.active .icon-box {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.nav-link.active .active-dot {
+  background: #f3c46b;
+}
+
+.sidebar-footer {
+  margin-top: auto;
+  padding: 10px 12px;
+  border-top: 1px dashed #e6dbd3;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #9b8880;
+  text-align: center;
+}
+
 @media (max-width: 900px) {
   .admin-sidebar {
     flex-direction: row;
+    align-items: center;
     overflow-x: auto;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
     border-right: 0;
     border-bottom: 1px solid #e3d9d4;
     padding: 10px 12px;
-    gap: 6px;
+    gap: 8px;
   }
   .admin-sidebar::-webkit-scrollbar {
     display: none;
   }
-  .admin-sidebar a {
-    white-space: nowrap;
-    padding: 8px 14px;
-    font-size: 13.5px;
-  }
-  .admin-sidebar a.active::before {
+  .sidebar-badge,
+  .sidebar-footer,
+  .group-label,
+  .active-dot {
     display: none;
+  }
+  .sidebar-nav,
+  .nav-group {
+    flex-direction: row;
+    gap: 6px;
+  }
+  .nav-link {
+    white-space: nowrap;
+    padding: 7px 12px;
+    font-size: 13px;
+    gap: 7px;
+  }
+  .nav-link:hover {
+    transform: none;
+  }
+  .icon-box {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
   }
 }
 </style>

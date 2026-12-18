@@ -2,17 +2,12 @@
 import { computed, inject, ref, type Ref } from "vue";
 import { useRouter } from "vue-router";
 import api from "../../services/api";
+import { clearStudentSession, getStudentUser } from "../../services/authSession";
 
 const router = useRouter();
 const lang = inject<Ref<"EN" | "KM">>("lang", ref("EN"));
 
-const user = computed(() =>
-  JSON.parse(
-    localStorage.getItem("clu_user") ||
-      sessionStorage.getItem("clu_user") ||
-      "{}"
-  )
-);
+const user = computed(() => getStudentUser());
 
 const initials = computed(() => {
   const parts = String(user.value.user_name || "Student").trim().split(/\s+/);
@@ -39,11 +34,7 @@ const signOut = async () => {
   } catch {
     // Clear session regardless
   } finally {
-    localStorage.removeItem("clu_token");
-    localStorage.removeItem("clu_user");
-    localStorage.removeItem("clu_admission");
-    sessionStorage.removeItem("clu_token");
-    sessionStorage.removeItem("clu_user");
+    clearStudentSession();
     router.push("/login");
   }
 };
