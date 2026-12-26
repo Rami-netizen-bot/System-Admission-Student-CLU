@@ -4,7 +4,7 @@ import { useRoute, useRouter } from "vue-router";
 import AuthLayout, { type TrackKey } from "../../layouts/AuthLayout.vue";
 import api from "../../services/api";
 import { saveAdminSession, saveStudentSession } from "../../services/authSession";
-
+import logoUrl from "../assets/logo_clu.png";
 type PortalRole = "student" | "faculty" | "admin";
 
 const route = useRoute();

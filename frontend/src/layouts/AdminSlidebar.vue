@@ -4,16 +4,17 @@ import { inject, ref, type Ref } from "vue";
 const lang = inject<Ref<"EN" | "KM">>("lang", ref("EN"));
 
 type IconKey =
-  | 'dashboard'
-  | 'overview'
-  | 'applications'
-  | 'courses'
-  | 'semesters'
-  | 'requests'
-  | 'schedules'
-  | 'users'
-  | 'reports'
-  | 'settings';
+  | "dashboard"
+  | "overview"
+  | "applications"
+  | "programs"
+  | "courses"
+  | "semesters"
+  | "requests"
+  | "schedules"
+  | "users"
+  | "reports"
+  | "settings";
 
 interface NavItem {
   to: string;
@@ -30,31 +31,72 @@ interface NavGroup {
 
 const menuGroups: NavGroup[] = [
   {
-    labelEn: 'MAIN',
-    labelKm: 'ទូទៅ',
+    labelEn: "MAIN",
+    labelKm: "ទូទៅ",
     items: [
-      { to: '/admin/dashboard', en: 'Dashboard', km: 'ផ្ទាំងគ្រប់គ្រង', icon: 'dashboard' },
-      { to: '/admin/overview', en: 'Overview', km: 'ទិដ្ឋភាពទូទៅ', icon: 'overview' },
-      { to: '/admin/applications', en: 'Applications', km: 'ពាក្យស្នើសុំ', icon: 'applications' },
+      {
+        to: "/admin/dashboard",
+        en: "Dashboard",
+        km: "ផ្ទាំងគ្រប់គ្រង",
+        icon: "dashboard",
+      },
+      {
+        to: "/admin/overview",
+        en: "Overview",
+        km: "ទិដ្ឋភាពទូទៅ",
+        icon: "overview",
+      },
+      {
+        to: "/admin/applications",
+        en: "Applications",
+        km: "ពាក្យស្នើសុំ",
+        icon: "applications",
+      },
     ],
   },
   {
-    labelEn: 'ACADEMIC',
-    labelKm: 'ការសិក្សា',
+    labelEn: "ACADEMIC",
+    labelKm: "ការសិក្សា",
     items: [
-      { to: '/admin/courses', en: 'Courses', km: 'មុខវិជ្ជា', icon: 'courses' },
-      { to: '/admin/semesters', en: 'Semesters', km: 'ឆមាសសិក្សា', icon: 'semesters' },
-      { to: '/admin/requests', en: 'Requests', km: 'សំណើរដ្ឋបាល', icon: 'requests' },
-      { to: '/admin/schedules', en: 'Schedules', km: 'កាលវិភាគ', icon: 'schedules' },
+      {
+        to: "/admin/programs",
+        en: "Programs",
+        km: "កម្មវិធីសិក្សា",
+        icon: "programs",
+      },
+      { to: "/admin/courses", en: "Courses", km: "មុខវិជ្ជា", icon: "courses" },
+      {
+        to: "/admin/semesters",
+        en: "Semesters",
+        km: "ឆមាសសិក្សា",
+        icon: "semesters",
+      },
+      {
+        to: "/admin/requests",
+        en: "Requests",
+        km: "សំណើរដ្ឋបាល",
+        icon: "requests",
+      },
+      {
+        to: "/admin/schedules",
+        en: "Schedules",
+        km: "កាលវិភាគ",
+        icon: "schedules",
+      },
     ],
   },
   {
-    labelEn: 'SYSTEM',
-    labelKm: 'ប្រព័ន្ធ',
+    labelEn: "SYSTEM",
+    labelKm: "ប្រព័ន្ធ",
     items: [
-      { to: '/admin/users', en: 'Users', km: 'អ្នកប្រើប្រាស់', icon: 'users' },
-      { to: '/admin/reports', en: 'Reports', km: 'របាយការណ៍', icon: 'reports' },
-      { to: '/admin/settings', en: 'Settings', km: 'ការកំណត់', icon: 'settings' },
+      { to: "/admin/users", en: "Users", km: "អ្នកប្រើប្រាស់", icon: "users" },
+      { to: "/admin/reports", en: "Reports", km: "របាយការណ៍", icon: "reports" },
+      {
+        to: "/admin/settings",
+        en: "Settings",
+        km: "ការកំណត់",
+        icon: "settings",
+      },
     ],
   },
 ];
@@ -64,21 +106,34 @@ const menuGroups: NavGroup[] = [
   <aside class="admin-sidebar">
     <div class="sidebar-badge">
       <span class="badge-icon" aria-hidden="true">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
           <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
           <path d="m9 12 2 2 4-4" />
         </svg>
       </span>
       <div class="badge-copy">
-        <strong>{{ lang === 'EN' ? 'Admin Portal' : 'ប្រព័ន្ធអ្នកគ្រប់គ្រង' }}</strong>
-        <span>{{ lang === 'EN' ? 'Chenla University' : 'សាកលវិទ្យាល័យ ចេនឡា' }}</span>
+        <strong>{{
+          lang === "EN" ? "Admin Portal" : "ប្រព័ន្ធអ្នកគ្រប់គ្រង"
+        }}</strong>
+        <span>{{
+          lang === "EN" ? "Chenla University" : "សាកលវិទ្យាល័យ ចេនឡា"
+        }}</span>
       </div>
     </div>
 
     <nav class="sidebar-nav" aria-label="Admin Navigation">
       <div v-for="group in menuGroups" :key="group.labelEn" class="nav-group">
         <div class="group-label">
-          {{ lang === 'EN' ? group.labelEn : group.labelKm }}
+          {{ lang === "EN" ? group.labelEn : group.labelKm }}
         </div>
         <router-link
           v-for="item in group.items"
@@ -88,65 +143,189 @@ const menuGroups: NavGroup[] = [
           active-class="active"
         >
           <span class="icon-box" aria-hidden="true">
-            <svg v-if="item.icon === 'dashboard'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              v-if="item.icon === 'dashboard'"
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <rect x="3" y="3" width="7" height="9" rx="1.5" />
               <rect x="14" y="3" width="7" height="5" rx="1.5" />
               <rect x="14" y="12" width="7" height="9" rx="1.5" />
               <rect x="3" y="16" width="7" height="5" rx="1.5" />
             </svg>
-            <svg v-else-if="item.icon === 'overview'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              v-else-if="item.icon === 'programs'"
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+              <path d="M6 12v5c3 3 9 3 12 0v-5" />
+            </svg>
+            <svg
+              v-else-if="item.icon === 'overview'"
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <path d="M21.21 15.89A10 10 0 1 1 8 2.83" />
               <path d="M22 12A10 10 0 0 0 12 2v10z" />
             </svg>
-            <svg v-else-if="item.icon === 'applications'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <svg
+              v-else-if="item.icon === 'applications'"
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path
+                d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
+              />
               <polyline points="14 2 14 8 20 8" />
               <path d="m9 15 2 2 4-4" />
             </svg>
-            <svg v-else-if="item.icon === 'courses'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              v-else-if="item.icon === 'courses'"
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+              <path
+                d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"
+              />
             </svg>
-            <svg v-else-if="item.icon === 'semesters'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              v-else-if="item.icon === 'semesters'"
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <circle cx="12" cy="12" r="9" />
               <polyline points="12 7 12 12 15 15" />
             </svg>
-            <svg v-else-if="item.icon === 'requests'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              v-else-if="item.icon === 'requests'"
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <rect x="8" y="2" width="8" height="4" rx="1" />
-              <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+              <path
+                d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"
+              />
               <path d="M9 12h6" />
               <path d="M9 16h6" />
             </svg>
-            <svg v-else-if="item.icon === 'schedules'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              v-else-if="item.icon === 'schedules'"
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <rect x="3" y="4" width="18" height="18" rx="2" />
               <line x1="16" y1="2" x2="16" y2="6" />
               <line x1="8" y1="2" x2="8" y2="6" />
               <line x1="3" y1="10" x2="21" y2="10" />
             </svg>
-            <svg v-else-if="item.icon === 'users'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              v-else-if="item.icon === 'users'"
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
               <circle cx="9" cy="7" r="4" />
               <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
               <path d="M16 3.13a4 4 0 0 1 0 7.75" />
             </svg>
-            <svg v-else-if="item.icon === 'reports'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              v-else-if="item.icon === 'reports'"
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <line x1="18" y1="20" x2="18" y2="10" />
               <line x1="12" y1="20" x2="12" y2="4" />
               <line x1="6" y1="20" x2="6" y2="14" />
             </svg>
-            <svg v-else width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              v-else
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <circle cx="12" cy="12" r="3" />
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+              <path
+                d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+              />
             </svg>
           </span>
-          <span class="nav-text">{{ lang === 'EN' ? item.en : item.km }}</span>
+          <span class="nav-text">{{ lang === "EN" ? item.en : item.km }}</span>
           <span class="active-dot" aria-hidden="true"></span>
         </router-link>
       </div>
     </nav>
 
     <div class="sidebar-footer">
-      <span>{{ lang === 'EN' ? 'Academic Year 2026–2027' : 'ឆ្នាំសិក្សា ២០២៦–២០២៧' }}</span>
+      <span>{{
+        lang === "EN" ? "Academic Year 2026–2027" : "ឆ្នាំសិក្សា ២០២៦–២០២៧"
+      }}</span>
     </div>
   </aside>
 </template>
@@ -236,7 +415,11 @@ const menuGroups: NavGroup[] = [
   color: #4a3a36;
   text-decoration: none;
   border-radius: 12px;
-  transition: background-color 0.16s ease, color 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    transform 0.14s ease,
+    box-shadow 0.16s ease;
 }
 
 .icon-box {
@@ -249,7 +432,9 @@ const menuGroups: NavGroup[] = [
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: background-color 0.16s ease, color 0.16s ease;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease;
 }
 
 .nav-text {

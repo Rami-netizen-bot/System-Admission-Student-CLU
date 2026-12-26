@@ -4,6 +4,7 @@ import { useRouter } from "vue-router";
 import api from "../services/api";
 import { clearStudentSession, getStudentUser } from "../services/authSession";
 import Footer from "./Footer.vue";
+import logoUrl from "../assets/logo_clu.png";
 
 const router = useRouter();
 
@@ -306,20 +307,7 @@ onBeforeUnmount(() => {
         <div class="top-row">
           <router-link to="/student/courses" class="brand">
             <div class="brand-crest">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                <path
-                  d="M12 3L4 6.5V11.8C4 16.5 7.4 20.6 12 22C16.6 20.6 20 16.5 20 11.8V6.5L12 3Z"
-                  stroke="#F0C05A"
-                  stroke-width="1.8"
-                  fill="rgba(240,192,90,0.16)"
-                />
-                <path
-                  d="M12 8V16M9 11H15"
-                  stroke="#F0C05A"
-                  stroke-width="1.6"
-                  stroke-linecap="round"
-                />
-              </svg>
+              <img :src="logoUrl" alt="Chenla University Logo" class="brand-logo" />
             </div>
             <div class="brand-meta">
               <div class="brand-title-row">
@@ -606,14 +594,24 @@ onBeforeUnmount(() => {
 }
 
 .brand-crest {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(240, 192, 90, 0.45);
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.95);
+  border: 2px solid rgba(240, 192, 90, 0.75);
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
+  padding: 2px;
+  flex-shrink: 0;
+}
+
+.brand-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 50%;
 }
 
 .brand-title-row {

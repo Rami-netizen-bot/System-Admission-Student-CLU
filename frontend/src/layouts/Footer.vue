@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { inject, ref, type Ref } from "vue";
+import logoUrl from "../assets/logo_clu.png";
 
 const lang = inject<Ref<"EN" | "KM">>("lang", ref("EN"));
 </script>
@@ -10,17 +11,8 @@ const lang = inject<Ref<"EN" | "KM">>("lang", ref("EN"));
       <!-- Column 1: Brand & Description -->
       <div class="footer-brand-col">
         <div class="brand-lockup">
-          <div class="brand-emblem" aria-hidden="true">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-              <circle cx="12" cy="12" r="10" fill="#7b1e22" stroke="#f0c05a" stroke-width="1.6" />
-              <path
-                d="M12 5.5L7 8V12C7 15.2 9.1 17.8 12 18.8C14.9 17.8 17 15.2 17 12V8L12 5.5Z"
-                fill="rgba(240,192,90,0.22)"
-                stroke="#f0c05a"
-                stroke-width="1.3"
-              />
-              <path d="M12 9V14.5M9.8 11.2H14.2" stroke="#f0c05a" stroke-width="1.3" stroke-linecap="round" />
-            </svg>
+          <div class="brand-emblem">
+            <img :src="logoUrl" alt="Chenla University Logo" class="brand-logo" />
           </div>
           <div class="brand-titles">
             <div class="title-km">សាកលវិទ្យាល័យ ចេនឡា</div>
@@ -136,12 +128,21 @@ const lang = inject<Ref<"EN" | "KM">>("lang", ref("EN"));
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: rgba(240, 192, 90, 0.12);
-  border: 1.5px solid rgba(240, 192, 90, 0.55);
+  background: rgba(255, 255, 255, 0.95);
+  border: 2px solid rgba(240, 192, 90, 0.75);
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
+  padding: 2px;
   flex-shrink: 0;
+}
+
+.brand-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 50%;
 }
 
 .brand-titles {

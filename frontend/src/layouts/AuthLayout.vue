@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, provide, ref } from "vue";
+import logoUrl from "../assets/logo_clu.png";
 
 export type TrackKey = "undergraduate" | "transfer" | "international" | "returning";
 
@@ -39,7 +40,6 @@ provide("lang", lang);
 const tracks: { key: TrackKey; en: string; km: string }[] = [
   { key: "undergraduate", en: "Undergraduate", km: "ចុះឈ្មោះសិក្សា" },
   { key: "transfer", en: "Transfer", km: "ផ្ទេរការសិក្សា" },
-  
 ];
 </script>
 
@@ -61,21 +61,13 @@ const tracks: { key: TrackKey; en: string; km: string }[] = [
       <!-- Top Brand -->
       <div class="hero-brand">
         <div class="brand-crest">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-            <path
-              d="M12 3L4 6.5V11.8C4 16.5 7.4 20.6 12 22C16.6 20.6 20 16.5 20 11.8V6.5L12 3Z"
-              stroke="#F0C05A"
-              stroke-width="1.8"
-              fill="rgba(240,192,90,0.16)"
-            />
-            <path d="M12 8V16M9 11H15" stroke="#F0C05A" stroke-width="1.6" stroke-linecap="round" />
-          </svg>
+          <img :src="logoUrl" alt="Chenla University Logo" class="brand-logo" />
         </div>
         <div class="brand-text">
           <div class="brand-name">
-            {{ lang === "EN" ? "Chanla University" : "សាកលវិទ្យាល័យ ចេនឡា" }}
+            {{ lang === "EN" ? "Chenla University" : "សាកលវិទ្យាល័យ ចេនឡា" }}
           </div>
-          <div class="brand-sub"> CHANLA UNIVERSITY </div>
+          <div class="brand-sub">CHENLA UNIVERSITY</div>
         </div>
       </div>
 
@@ -90,7 +82,7 @@ const tracks: { key: TrackKey; en: string; km: string }[] = [
                 : "វគ្គសិក្សាថ្មី 2027 · ផុតកំណត់ 15 មករា 2027"
             }}
           </span>
-          <span class="intake-timer"> 41d 14h left</span>
+          <span class="intake-timer">41d 14h left</span>
         </div>
 
         <h1 class="hero-title">
@@ -133,7 +125,7 @@ const tracks: { key: TrackKey; en: string; km: string }[] = [
         </div>
       </div>
 
-      <!-- Bottom Metrics by luk Leang Hay-->
+      <!-- Bottom Metrics by luk Leang Hay -->
       <div class="hero-stats">
         <div class="stat-item">
           <div class="stat-value">14,500+</div>
@@ -156,7 +148,7 @@ const tracks: { key: TrackKey; en: string; km: string }[] = [
       </div>
     </aside>
 
-    <!-- Right Workspace Panel by luk Leang Hay-->
+    <!-- Right Workspace Panel by luk Leang Hay -->
     <main class="workspace-panel">
       <header class="workspace-topbar">
         <div class="campus-meta">
@@ -259,14 +251,24 @@ const tracks: { key: TrackKey; en: string; km: string }[] = [
 }
 
 .brand-crest {
-  width: 40px;
-  height: 40px;
-  border-radius: 11px;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(240, 192, 90, 0.35);
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.95);
+  border: 2px solid rgba(240, 192, 90, 0.75);
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
+  padding: 2px;
+  flex-shrink: 0;
+}
+
+.brand-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 50%;
 }
 
 .brand-name {
