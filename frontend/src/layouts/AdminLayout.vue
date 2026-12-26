@@ -27,7 +27,7 @@ provide("lang", lang);
   display: flex;
   flex-direction: column;
   background: #f5f2ed;
-  font-family: "Kantumruy Pro", "Inter", system-ui, sans-serif;
+  font-family: "Inter", "Kantumruy Pro", system-ui, sans-serif;
   color: #2b1a17;
 }
 .admin-body {

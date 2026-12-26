@@ -1,27 +1,36 @@
+:root {
+  --font-sans: "Inter", "Kantumruy Pro", system-ui, -apple-system, sans-serif;
+}
 
-
+body,
+input,
+select,
+textarea,
+button {
+  font-family: var(--font-sans);
+}
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-sans: "Inter", sans-serif;
   --font-display: "Plus Jakarta Sans", sans-serif;
 
-  --color-maroon-950: #3D0E0E;
+  --color-maroon-950: #3d0e0e;
   --color-maroon-900: #581515;
-  --color-maroon-800: #6B1D1D;
-  --color-maroon-700: #7A2021;
-  --color-maroon-600: #93292A;
-  --color-maroon-100: #F9EBEB;
-  --color-maroon-50: #FDF6F6;
+  --color-maroon-800: #6b1d1d;
+  --color-maroon-700: #7a2021;
+  --color-maroon-600: #93292a;
+  --color-maroon-100: #f9ebeb;
+  --color-maroon-50: #fdf6f6;
 
-  --color-cream-50: #FAF8F5;
-  --color-cream-100: #F7F4F0;
-  --color-cream-200: #EDE7DF;
-  --color-cream-300: #DFD6CA;
+  --color-cream-50: #faf8f5;
+  --color-cream-100: #f7f4f0;
+  --color-cream-200: #ede7df;
+  --color-cream-300: #dfd6ca;
 
-  --color-gold-400: #E5B84B;
-  --color-gold-500: #D4A024;
-  --color-gold-600: #B58415;
+  --color-gold-400: #e5b84b;
+  --color-gold-500: #d4a024;
+  --color-gold-600: #b58415;
 }
 
 @layer base {
@@ -96,7 +105,8 @@
 }
 
 @keyframes scanPulse {
-  0%, 100% {
+  0%,
+  100% {
     transform: scale(1);
     opacity: 0.9;
   }
