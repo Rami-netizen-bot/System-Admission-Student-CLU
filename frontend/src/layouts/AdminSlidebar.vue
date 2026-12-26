@@ -1,8 +1,4 @@
 <script setup lang="ts">
-import { inject, ref, type Ref } from "vue";
-
-const lang = inject<Ref<"EN" | "KM">>("lang", ref("EN"));
-
 type IconKey =
   | "dashboard"
   | "overview"
@@ -18,85 +14,40 @@ type IconKey =
 
 interface NavItem {
   to: string;
-  en: string;
-  km: string;
+  titleKey: string;
   icon: IconKey;
 }
 
 interface NavGroup {
-  labelEn: string;
-  labelKm: string;
+  labelKey: string;
   items: NavItem[];
 }
 
 const menuGroups: NavGroup[] = [
   {
-    labelEn: "MAIN",
-    labelKm: "ទូទៅ",
+    labelKey: "adminNav.groups.main",
     items: [
-      {
-        to: "/admin/dashboard",
-        en: "Dashboard",
-        km: "ផ្ទាំងគ្រប់គ្រង",
-        icon: "dashboard",
-      },
-      {
-        to: "/admin/overview",
-        en: "Overview",
-        km: "ទិដ្ឋភាពទូទៅ",
-        icon: "overview",
-      },
-      {
-        to: "/admin/applications",
-        en: "Applications",
-        km: "ពាក្យស្នើសុំ",
-        icon: "applications",
-      },
+      { to: "/admin/dashboard", titleKey: "adminNav.items.dashboard", icon: "dashboard" },
+      { to: "/admin/overview", titleKey: "adminNav.items.overview", icon: "overview" },
+      { to: "/admin/applications", titleKey: "adminNav.items.applications", icon: "applications" },
     ],
   },
   {
-    labelEn: "ACADEMIC",
-    labelKm: "ការសិក្សា",
+    labelKey: "adminNav.groups.academic",
     items: [
-      {
-        to: "/admin/programs",
-        en: "Programs",
-        km: "កម្មវិធីសិក្សា",
-        icon: "programs",
-      },
-      { to: "/admin/courses", en: "Courses", km: "មុខវិជ្ជា", icon: "courses" },
-      {
-        to: "/admin/semesters",
-        en: "Semesters",
-        km: "ឆមាសសិក្សា",
-        icon: "semesters",
-      },
-      {
-        to: "/admin/requests",
-        en: "Requests",
-        km: "សំណើរដ្ឋបាល",
-        icon: "requests",
-      },
-      {
-        to: "/admin/schedules",
-        en: "Schedules",
-        km: "កាលវិភាគ",
-        icon: "schedules",
-      },
+      { to: "/admin/programs", titleKey: "adminNav.items.programs", icon: "programs" },
+      { to: "/admin/courses", titleKey: "adminNav.items.courses", icon: "courses" },
+      { to: "/admin/semesters", titleKey: "adminNav.items.semesters", icon: "semesters" },
+      { to: "/admin/requests", titleKey: "adminNav.items.requests", icon: "requests" },
+      { to: "/admin/schedules", titleKey: "adminNav.items.schedules", icon: "schedules" },
     ],
   },
   {
-    labelEn: "SYSTEM",
-    labelKm: "ប្រព័ន្ធ",
+    labelKey: "adminNav.groups.system",
     items: [
-      { to: "/admin/users", en: "Users", km: "អ្នកប្រើប្រាស់", icon: "users" },
-      { to: "/admin/reports", en: "Reports", km: "របាយការណ៍", icon: "reports" },
-      {
-        to: "/admin/settings",
-        en: "Settings",
-        km: "ការកំណត់",
-        icon: "settings",
-      },
+      { to: "/admin/users", titleKey: "adminNav.items.users", icon: "users" },
+      { to: "/admin/reports", titleKey: "adminNav.items.reports", icon: "reports" },
+      { to: "/admin/settings", titleKey: "adminNav.items.settings", icon: "settings" },
     ],
   },
 ];
@@ -121,19 +72,15 @@ const menuGroups: NavGroup[] = [
         </svg>
       </span>
       <div class="badge-copy">
-        <strong>{{
-          lang === "EN" ? "Admin Portal" : "ប្រព័ន្ធអ្នកគ្រប់គ្រង"
-        }}</strong>
-        <span>{{
-          lang === "EN" ? "Chenla University" : "សាកលវិទ្យាល័យ ចេនឡា"
-        }}</span>
+        <strong>{{ $t("brand.adminPortal") }}</strong>
+        <span>{{ $t("brand.university") }}</span>
       </div>
     </div>
 
     <nav class="sidebar-nav" aria-label="Admin Navigation">
-      <div v-for="group in menuGroups" :key="group.labelEn" class="nav-group">
+      <div v-for="group in menuGroups" :key="group.labelKey" class="nav-group">
         <div class="group-label">
-          {{ lang === "EN" ? group.labelEn : group.labelKm }}
+          {{ $t(group.labelKey) }}
         </div>
         <router-link
           v-for="item in group.items"
@@ -198,9 +145,7 @@ const menuGroups: NavGroup[] = [
               stroke-linecap="round"
               stroke-linejoin="round"
             >
-              <path
-                d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
-              />
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
               <polyline points="14 2 14 8 20 8" />
               <path d="m9 15 2 2 4-4" />
             </svg>
@@ -216,9 +161,7 @@ const menuGroups: NavGroup[] = [
               stroke-linejoin="round"
             >
               <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-              <path
-                d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"
-              />
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
             </svg>
             <svg
               v-else-if="item.icon === 'semesters'"
@@ -246,9 +189,7 @@ const menuGroups: NavGroup[] = [
               stroke-linejoin="round"
             >
               <rect x="8" y="2" width="8" height="4" rx="1" />
-              <path
-                d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"
-              />
+              <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
               <path d="M9 12h6" />
               <path d="M9 16h6" />
             </svg>
@@ -311,21 +252,17 @@ const menuGroups: NavGroup[] = [
               stroke-linejoin="round"
             >
               <circle cx="12" cy="12" r="3" />
-              <path
-                d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
-              />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
             </svg>
           </span>
-          <span class="nav-text">{{ lang === "EN" ? item.en : item.km }}</span>
+          <span class="nav-text">{{ $t(item.titleKey) }}</span>
           <span class="active-dot" aria-hidden="true"></span>
         </router-link>
       </div>
     </nav>
 
     <div class="sidebar-footer">
-      <span>{{
-        lang === "EN" ? "Academic Year 2026–2027" : "ឆ្នាំសិក្សា ២០២៦–២០២៧"
-      }}</span>
+      <span>{{ $t("brand.academicYear") }}</span>
     </div>
   </aside>
 </template>

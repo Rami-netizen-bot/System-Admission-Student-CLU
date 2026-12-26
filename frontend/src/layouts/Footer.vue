@@ -1,8 +1,5 @@
 <script setup lang="ts">
-import { inject, ref, type Ref } from "vue";
 import logoUrl from "../assets/logo_clu.png";
-
-const lang = inject<Ref<"EN" | "KM">>("lang", ref("EN"));
 </script>
 
 <template>
@@ -21,48 +18,44 @@ const lang = inject<Ref<"EN" | "KM">>("lang", ref("EN"));
         </div>
 
         <p class="brand-desc">
-          {{
-            lang === "EN"
-              ? "Chenla - a leading university in Cambodia recognized for academic excellence, innovation, and producing graduates who are ready to lead in a changing world."
-              : "សាកលវិទ្យាល័យ ចេនឡា ជាគ្រឹះស្ថានឧត្តមសិក្សាឈានមុខគេនៅកម្ពុជា ដែលត្រូវបានទទួលស្គាល់លើគុណភាពអប់រំ នវានុវត្តន៍ និងការបណ្តុះបណ្តាលធនធានមនុស្សប្រកបដោយសមត្ថភាព។"
-          }}
+          {{ $t("footer.desc") }}
         </p>
       </div>
 
       <!-- Column 2: Quick Links -->
       <div class="footer-col">
         <h3 class="col-heading">
-          {{ lang === "EN" ? "QUICK LINKS" : "តំណភ្ជាប់រហ័ស" }}
+          {{ $t("footer.quickLinks") }}
         </h3>
         <ul class="link-list">
           <li>
             <router-link to="/student/courses">
-              {{ lang === "EN" ? "Academic Programs" : "កម្មវិធីសិក្សា" }}
+              {{ $t("footer.links.programs") }}
             </router-link>
           </li>
           <li>
             <router-link to="/student/courses">
-              {{ lang === "EN" ? "News & Articles" : "ព័ត៌មាន និងអត្ថបទ" }}
+              {{ $t("footer.links.news") }}
             </router-link>
           </li>
           <li>
             <router-link to="/student/schedule">
-              {{ lang === "EN" ? "FAQs" : "សំណួរញឹកញាប់" }}
+              {{ $t("footer.links.faqs") }}
             </router-link>
           </li>
           <li>
             <router-link to="/student/admission">
-              {{ lang === "EN" ? "Our Team" : "ក្រុមការងាររបស់យើង" }}
+              {{ $t("footer.links.team") }}
             </router-link>
           </li>
           <li>
             <router-link to="/student/courses">
-              {{ lang === "EN" ? "Study Clubs" : "ក្លឹបសិក្សា" }}
+              {{ $t("footer.links.clubs") }}
             </router-link>
           </li>
           <li>
             <router-link to="/student/application" class="apply-link">
-              {{ lang === "EN" ? "Apply Now" : "ដាក់ពាក្យឥឡូវនេះ" }}
+              {{ $t("footer.links.applyNow") }}
             </router-link>
           </li>
         </ul>
@@ -71,7 +64,7 @@ const lang = inject<Ref<"EN" | "KM">>("lang", ref("EN"));
       <!-- Column 3: Contact Us -->
       <div class="footer-col">
         <h3 class="col-heading">
-          {{ lang === "EN" ? "CONTACT US" : "ទំនាក់ទំនងមកយើង" }}
+          {{ $t("footer.contactUs") }}
         </h3>
         <div class="contact-list">
           <a href="tel:+85512535080">+855 12 535 080</a>
@@ -81,11 +74,7 @@ const lang = inject<Ref<"EN" | "KM">>("lang", ref("EN"));
             <a href="mailto:admission@clu.edu.kh">admission@clu.edu.kh</a>
           </div>
           <p class="contact-address">
-            {{
-              lang === "EN"
-                ? "#10 street 146, Sangkat Veal Vong, Khan 7 Makara, Phnom Penh, Kingdom of Cambodia"
-                : "ផ្ទះលេខ ១០ ផ្លូវ ១៤៦ សង្កាត់វាលវង់ ខណ្ឌ ៧ មករា រាជធានីភ្នំពេញ ព្រះរាជាណាចក្រកម្ពុជា"
-            }}
+            {{ $t("footer.address") }}
           </p>
         </div>
       </div>

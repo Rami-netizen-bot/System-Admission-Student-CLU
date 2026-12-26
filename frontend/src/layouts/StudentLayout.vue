@@ -3,13 +3,14 @@ import { computed, onBeforeUnmount, onMounted, provide, ref } from "vue";
 import { useRouter } from "vue-router";
 import api from "../services/api";
 import { clearStudentSession, getStudentUser } from "../services/authSession";
+import { useAppLang } from "../i18n";
 import Footer from "./Footer.vue";
 import logoUrl from "../assets/logo_clu.png";
 
 const router = useRouter();
+const { lang, t, toggleLanguage } = useAppLang();
+provide("lang", lang);
 
-const savedLang = localStorage.getItem("clu_lang");
-const lang = ref<"EN" | "KM">(savedLang === "KM" ? "KM" : "EN");
 const searchQuery = ref("");
 const searchInputRef = ref<HTMLInputElement | null>(null);
 const searchWrapRef = ref<HTMLElement | null>(null);
@@ -26,8 +27,7 @@ const menuRef = ref<HTMLElement | null>(null);
 interface SearchResultItem {
   id: string;
   category: "course" | "schedule" | "instructor" | "page";
-  badgeEn: string;
-  badgeKm: string;
+  badgeKey: string;
   title: string;
   sub: string;
   to: string;
@@ -76,36 +76,42 @@ const openSearchDropdown = () => {
 const quickPages = [
   {
     to: "/student/courses",
+    key: "studentLayout.quickPages.courses",
     en: "Courses Catalog",
     km: "បញ្ជីមុខវិជ្ជាសិក្សា",
     keywords: "course courses catalog subject មុខវិជ្ជា សិក្សា ក្រេឌីត",
   },
   {
     to: "/student/application",
+    key: "studentLayout.quickPages.application",
     en: "Admission Application",
     km: "ពាក្យស្នើសុំចូលរៀន",
     keywords: "apply application register admission ពាក្យស្នើសុំ ចុះឈ្មោះ ចូលរៀន ឯកសារ",
   },
   {
     to: "/student/schedule",
+    key: "studentLayout.quickPages.schedule",
     en: "My Class Schedule",
     km: "កាលវិភាគសិក្សា",
     keywords: "schedule timetable class room time កាលវិភាគ ម៉ោងសិក្សា បន្ទប់រៀន",
   },
   {
     to: "/student/admission",
+    key: "studentLayout.quickPages.admission",
     en: "Admission Status",
     km: "ស្ថានភាពចូលរៀន",
     keywords: "status admission result approved pending ស្ថានភាព លទ្ធផល ចូលរៀន",
   },
   {
     to: "/student/fees",
+    key: "studentLayout.quickPages.fees",
     en: "Tuition & Fees",
     km: "ថ្លៃសិក្សា និងការបង់ប្រាក់",
     keywords: "fee fees tuition payment price ថ្លៃសិក្សា តម្លៃសិក្សា បង់ប្រាក់",
   },
   {
     to: "/student/profile",
+    key: "studentLayout.quickPages.profile",
     en: "My Profile",
     km: "ប្រវត្តិរូបនិស្សិត",
     keywords: "profile account settings ប្រវត្តិរូប គណនី",
@@ -118,9 +124,8 @@ const searchResults = computed<SearchResultItem[]>(() => {
     return quickPages.map((p) => ({
       id: `page-${p.to}`,
       category: "page",
-      badgeEn: "Page",
-      badgeKm: "ទំព័រ",
-      title: lang.value === "EN" ? p.en : p.km,
+      badgeKey: "studentLayout.badges.page",
+      title: t(p.key),
       sub: lang.value === "EN" ? p.km : p.en,
       to: p.to,
     }));
@@ -128,7 +133,6 @@ const searchResults = computed<SearchResultItem[]>(() => {
 
   const results: SearchResultItem[] = [];
 
-  // 1. Courses
   for (const c of allCourses.value) {
     const rawMajor = c.program?.name || c.department?.name || "";
     const kmMajor = programTranslations[rawMajor] || rawMajor;
@@ -137,8 +141,7 @@ const searchResults = computed<SearchResultItem[]>(() => {
       results.push({
         id: `course-${c.id}`,
         category: "course",
-        badgeEn: "Course",
-        badgeKm: "មុខវិជ្ជា",
+        badgeKey: "studentLayout.badges.course",
         title: `${c.code ? c.code + " · " : ""}${c.title}`,
         sub: `${lang.value === "KM" ? kmMajor : rawMajor} · ${c.credits || 3} credits`,
         to: "/student/courses",
@@ -147,7 +150,6 @@ const searchResults = computed<SearchResultItem[]>(() => {
     }
   }
 
-  // 2. Schedules
   for (const s of allSchedules.value) {
     const subj = s.subject_name || s.course?.title || "";
     const inst = s.instructor?.name || s.course?.instructor?.name || "";
@@ -160,8 +162,7 @@ const searchResults = computed<SearchResultItem[]>(() => {
       results.push({
         id: `sched-${s.id}`,
         category: "schedule",
-        badgeEn: "Schedule",
-        badgeKm: "កាលវិភាគ",
+        badgeKey: "studentLayout.badges.schedule",
         title: subj || "Scheduled Class",
         sub: `${lang.value === "KM" ? dayKm : dayEn} ${time}${room ? ` · ${room}` : ""}${inst ? ` · ${inst}` : ""}`,
         to: "/student/schedule",
@@ -169,7 +170,6 @@ const searchResults = computed<SearchResultItem[]>(() => {
     }
   }
 
-  // 3. Instructors
   for (const i of allInstructors.value) {
     const rawMajor = i.program?.name || "";
     const kmMajor = programTranslations[rawMajor] || rawMajor;
@@ -178,8 +178,7 @@ const searchResults = computed<SearchResultItem[]>(() => {
       results.push({
         id: `inst-${i.id}`,
         category: "instructor",
-        badgeEn: "Instructor",
-        badgeKm: "សាស្ត្រាចារ្យ",
+        badgeKey: "studentLayout.badges.instructor",
         title: i.name,
         sub: `${lang.value === "KM" ? kmMajor : rawMajor}${i.phone ? ` · ${i.phone}` : ""}`,
         to: "/student/schedule",
@@ -187,15 +186,13 @@ const searchResults = computed<SearchResultItem[]>(() => {
     }
   }
 
-  // 4. Portal Pages
   for (const p of quickPages) {
     if (`${p.en} ${p.km} ${p.keywords}`.toLowerCase().includes(q)) {
       results.push({
         id: `page-${p.to}`,
         category: "page",
-        badgeEn: "Page",
-        badgeKm: "ទំព័រ",
-        title: lang.value === "EN" ? p.en : p.km,
+        badgeKey: "studentLayout.badges.page",
+        title: t(p.key),
         sub: lang.value === "EN" ? p.km : p.en,
         to: p.to,
       });
@@ -211,15 +208,7 @@ const selectSearchResult = (item: SearchResultItem) => {
   router.push(item.query ? { path: item.to, query: item.query } : { path: item.to });
 };
 
-const toggleLanguage = () => {
-  lang.value = lang.value === "EN" ? "KM" : "EN";
-  localStorage.setItem("clu_lang", lang.value);
-};
-
-provide("lang", lang);
-
 const user = computed(() => getStudentUser());
-
 const displayName = computed(() => user.value.user_name || "Student");
 const displayEmail = computed(() => user.value.email || "student@chenla.edu.kh");
 
@@ -232,20 +221,20 @@ const initials = computed(() => {
 });
 
 const tabs = [
-  { to: "/student/courses", en: "Courses", km: "មុខវិជ្ជា" },
-  { to: "/student/application", en: "Application", km: "ពាក្យស្នើសុំ" },
-  { to: "/student/schedule", en: "My Schedule", km: "កាលវិភាគ" },
-  { to: "/student/admission", en: "Admission Status", km: "ស្ថានភាពចូលរៀន" },
-  { to: "/student/fees", en: "Fees", km: "ថ្លៃសិក្សា" },
-  { to: "/student/profile", en: "Profile", km: "ប្រវត្តិរូប" },
+  { to: "/student/courses", key: "studentLayout.tabs.courses" },
+  { to: "/student/application", key: "studentLayout.tabs.application" },
+  { to: "/student/schedule", key: "studentLayout.tabs.schedule" },
+  { to: "/student/admission", key: "studentLayout.tabs.admission" },
+  { to: "/student/fees", key: "studentLayout.tabs.fees" },
+  { to: "/student/profile", key: "studentLayout.tabs.profile" },
 ];
 
 const mobileNav = [
-  { to: "/student/courses", en: "Courses", km: "មុខវិជ្ជា", icon: "book" },
-  { to: "/student/admission", en: "Admission", km: "ចូលរៀន", icon: "list" },
-  { to: "/student/schedule", en: "Schedule", km: "កាលវិភាគ", icon: "calendar" },
-  { to: "/student/fees", en: "Fees", km: "ថ្លៃសិក្សា", icon: "wallet" },
-  { to: "/student/profile", en: "Profile", km: "ប្រវត្តិរូប", icon: "user" },
+  { to: "/student/courses", key: "studentLayout.mobileNav.courses", icon: "book" },
+  { to: "/student/admission", key: "studentLayout.mobileNav.admission", icon: "list" },
+  { to: "/student/schedule", key: "studentLayout.mobileNav.schedule", icon: "calendar" },
+  { to: "/student/fees", key: "studentLayout.mobileNav.fees", icon: "wallet" },
+  { to: "/student/profile", key: "studentLayout.mobileNav.profile", icon: "user" },
 ];
 
 const handleSearch = () => {
@@ -311,20 +300,10 @@ onBeforeUnmount(() => {
             </div>
             <div class="brand-meta">
               <div class="brand-title-row">
-                <span class="uni-title">
-                  {{ lang === "EN" ? "Chenla University" : "សាកលវិទ្យាល័យ ចេនឡា" }}
-                </span>
-                <span class="portal-badge">
-                  {{ lang === "EN" ? "STUDENT PORTAL" : "ប្រព័ន្ធនិស្សិត" }}
-                </span>
+                <span class="uni-title">{{ $t("brand.university") }}</span>
+                <span class="portal-badge">{{ $t("brand.studentBadge") }}</span>
               </div>
-              <div class="term-sub">
-                {{
-                  lang === "EN"
-                    ? "Academic Year 2026–2027 · Phnom Penh Campus"
-                    : "ឆ្នាំសិក្សា ២០២៦–២០២៧ · សាខាភ្នំពេញ"
-                }}
-              </div>
+              <div class="term-sub">{{ $t("brand.studentTermSub") }}</div>
             </div>
           </router-link>
 
@@ -346,11 +325,7 @@ onBeforeUnmount(() => {
                 type="text"
                 @focus="openSearchDropdown"
                 @input="openSearchDropdown"
-                :placeholder="
-                  lang === 'EN'
-                    ? 'Search courses, schedule, instructors, fees...'
-                    : 'ស្វែងរកមុខវិជ្ជា កាលវិភាគ សាស្ត្រាចារ្យ ថ្លៃសិក្សា...'
-                "
+                :placeholder="$t('studentLayout.searchPlaceholder')"
               />
               <button
                 v-if="searchQuery"
@@ -365,18 +340,14 @@ onBeforeUnmount(() => {
             <!-- Live Global Search Dropdown -->
             <div v-if="searchOpen" class="search-dropdown">
               <div v-if="searchLoading" class="search-empty">
-                {{ lang === "EN" ? "Searching..." : "កំពុងស្វែងរក..." }}
+                {{ $t("common.searching") }}
               </div>
               <template v-else-if="searchResults.length">
                 <div class="search-drop-head">
                   {{
                     searchQuery.trim()
-                      ? lang === "EN"
-                        ? `Found ${searchResults.length} result(s)`
-                        : `រកឃើញ ${searchResults.length} លទ្ធផល`
-                      : lang === "EN"
-                        ? "Quick Navigation"
-                        : "ស្វែងរករហ័ស"
+                      ? $t("studentLayout.foundResults", { count: searchResults.length })
+                      : $t("studentLayout.quickNav")
                   }}
                 </div>
                 <button
@@ -387,7 +358,7 @@ onBeforeUnmount(() => {
                   @click="selectSearchResult(item)"
                 >
                   <span class="sr-badge" :class="item.category">
-                    {{ lang === "EN" ? item.badgeEn : item.badgeKm }}
+                    {{ $t(item.badgeKey) }}
                   </span>
                   <span class="sr-copy">
                     <strong>{{ item.title }}</strong>
@@ -397,11 +368,7 @@ onBeforeUnmount(() => {
                 </button>
               </template>
               <div v-else class="search-empty">
-                {{
-                  lang === "EN"
-                    ? `No results found for "${searchQuery}"`
-                    : `រកមិនឃើញលទ្ធផលសម្រាប់ "${searchQuery}" ទេ`
-                }}
+                {{ $t("studentLayout.noResults", { query: searchQuery }) }}
               </div>
             </div>
           </div>
@@ -413,13 +380,13 @@ onBeforeUnmount(() => {
               to="/admin/dashboard"
               class="icon-btn admin-switch"
             >
-              {{ lang === "EN" ? "Admin Panel" : "ផ្ទាំងរដ្ឋបាល" }}
+              {{ $t("studentLayout.adminPanel") }}
             </router-link>
 
             <button
               type="button"
               class="icon-btn mobile-search-toggle"
-              :aria-label="lang === 'EN' ? 'Search' : 'ស្វែងរក'"
+              :aria-label="$t('common.search')"
               @click="mobileSearchOpen = !mobileSearchOpen"
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
@@ -431,10 +398,10 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="icon-btn"
-              :title="lang === 'EN' ? 'Switch to Khmer' : 'Switch to English'"
+              :title="$t('common.switchLangTitle')"
               @click="toggleLanguage"
             >
-              {{ lang === "EN" ? "ខ្មែរ" : "EN" }}
+              {{ $t("common.switchLangBtn") }}
             </button>
 
             <div ref="menuRef" class="user-menu-wrap">
@@ -457,17 +424,17 @@ onBeforeUnmount(() => {
                   class="dropdown-item"
                   @click="menuOpen = false"
                 >
-                  {{ lang === "EN" ? "My Profile" : "ប្រវត្តិរូប" }}
+                  {{ $t("studentLayout.myProfile") }}
                 </router-link>
                 <router-link
                   to="/student/application"
                   class="dropdown-item"
                   @click="menuOpen = false"
                 >
-                  {{ lang === "EN" ? "My Application" : "ពាក្យស្នើសុំ" }}
+                  {{ $t("studentLayout.myApplication") }}
                 </router-link>
                 <button type="button" class="dropdown-item danger" @click="signOut">
-                  {{ lang === "EN" ? "Sign Out" : "ចាកចេញ" }}
+                  {{ $t("common.signOut") }}
                 </button>
               </div>
             </div>
@@ -482,14 +449,10 @@ onBeforeUnmount(() => {
           <input
             v-model="searchQuery"
             type="text"
-            :placeholder="
-              lang === 'EN'
-                ? 'Search courses, schedule, fees...'
-                : 'ស្វែងរកមុខវិជ្ជា កាលវិភាគ ថ្លៃសិក្សា...'
-            "
+            :placeholder="$t('studentLayout.mobileSearchPlaceholder')"
           />
           <button type="submit">
-            {{ lang === "EN" ? "Go" : "ស្វែងរក" }}
+            {{ $t("common.go") }}
           </button>
         </form>
 
@@ -504,7 +467,7 @@ onBeforeUnmount(() => {
             class="tab-link"
             active-class="active-tab"
           >
-            {{ lang === "EN" ? tab.en : tab.km }}
+            {{ $t(tab.key) }}
           </router-link>
         </nav>
       </div>
@@ -546,7 +509,7 @@ onBeforeUnmount(() => {
           <circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.7" />
           <path d="M5 20C6.4 16.8 9 15 12 15C15 15 17.6 16.8 19 20" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
         </svg>
-        <span>{{ lang === "EN" ? item.en : item.km }}</span>
+        <span>{{ $t(item.key) }}</span>
       </router-link>
     </nav>
   </div>

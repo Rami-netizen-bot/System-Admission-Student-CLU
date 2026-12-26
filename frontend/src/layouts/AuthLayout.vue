@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, provide, ref } from "vue";
+import { useAppLang } from "../i18n";
 import logoUrl from "../assets/logo_clu.png";
 
 export type TrackKey = "undergraduate" | "transfer" | "international" | "returning";
@@ -18,8 +19,7 @@ const emit = defineEmits<{
   (e: "update:selectedTrack", value: TrackKey): void;
 }>();
 
-const savedLang = localStorage.getItem("clu_lang");
-const lang = ref<"EN" | "KM">(savedLang === "KM" ? "KM" : "EN");
+const { lang, toggleLanguage } = useAppLang();
 const internalTrack = ref<TrackKey>(props.selectedTrack);
 
 const activeTrack = computed({
@@ -30,16 +30,11 @@ const activeTrack = computed({
   },
 });
 
-const toggleLanguage = () => {
-  lang.value = lang.value === "EN" ? "KM" : "EN";
-  localStorage.setItem("clu_lang", lang.value);
-};
-
 provide("lang", lang);
 
-const tracks: { key: TrackKey; en: string; km: string }[] = [
-  { key: "undergraduate", en: "Undergraduate", km: "ចុះឈ្មោះសិក្សា" },
-  { key: "transfer", en: "Transfer", km: "ផ្ទេរការសិក្សា" },
+const tracks: { key: TrackKey; labelKey: string }[] = [
+  { key: "undergraduate", labelKey: "authLayout.tracks.undergraduate" },
+  { key: "transfer", labelKey: "authLayout.tracks.transfer" },
 ];
 </script>
 
@@ -47,7 +42,6 @@ const tracks: { key: TrackKey; en: string; km: string }[] = [
   <div class="auth-shell">
     <!-- Left Hero Panel -->
     <aside class="hero-panel">
-      <!-- Subtle decorative geometry -->
       <div class="geo-circle geo-circle-lg" aria-hidden="true"></div>
       <div class="geo-circle geo-circle-sm" aria-hidden="true"></div>
       <svg class="geo-temple" viewBox="0 0 420 200" fill="none" aria-hidden="true">
@@ -64,9 +58,7 @@ const tracks: { key: TrackKey; en: string; km: string }[] = [
           <img :src="logoUrl" alt="Chenla University Logo" class="brand-logo" />
         </div>
         <div class="brand-text">
-          <div class="brand-name">
-            {{ lang === "EN" ? "Chenla University" : "សាកលវិទ្យាល័យ ចេនឡា" }}
-          </div>
+          <div class="brand-name">{{ $t("brand.university") }}</div>
           <div class="brand-sub">CHENLA UNIVERSITY</div>
         </div>
       </div>
@@ -75,41 +67,21 @@ const tracks: { key: TrackKey; en: string; km: string }[] = [
       <div class="hero-body">
         <div class="intake-pill">
           <span class="intake-dot"></span>
-          <span>
-            {{
-              lang === "EN"
-                ? "Spring 2027 Intake · Closes Jan 15, 2027"
-                : "វគ្គសិក្សាថ្មី 2027 · ផុតកំណត់ 15 មករា 2027"
-            }}
-          </span>
-          <span class="intake-timer">41d 14h left</span>
+          <span>{{ $t("authLayout.intakePill") }}</span>
+          <span class="intake-timer">{{ $t("authLayout.intakeTimer") }}</span>
         </div>
 
         <h1 class="hero-title">
-          <template v-if="lang === 'EN'">
-            Begin your journey at <span class="gold">Chenla University</span>
-          </template>
-          <template v-else>
-            ចាប់ផ្តើមដំណើរសិក្សានៅ <span class="gold">សាកលវិទ្យាល័យ ចេនឡា</span>
-          </template>
+          {{ $t("authLayout.heroTitlePrefix") }}
+          <span class="gold">{{ $t("brand.university") }}</span>
         </h1>
 
         <p class="hero-desc">
-          {{
-            lang === "EN"
-              ? "Access your personalized student dashboard, course enrollments, live GPA simulator, smart digital campus pass, and instant KHQR fee clearance."
-              : "ចូលប្រើផ្ទាំងគ្រប់គ្រងនិស្សិត ការចុះឈ្មោះមុខវិជ្ជា តាមដានពាក្យស្នើសុំ កាតនិស្សិតឌីជីថល និងការទូទាត់ថ្លៃសិក្សាតាម KHQR យ៉ាងងាយស្រួល។"
-          }}
+          {{ $t("authLayout.heroDesc") }}
         </p>
 
         <div class="track-section">
-          <div class="track-label">
-            {{
-              lang === "EN"
-                ? "SELECT TRACK TO PREVIEW PRESET PROFILE"
-                : "ជ្រើសរើសប្រភេទកម្មវិធីសិក្សា"
-            }}
-          </div>
+          <div class="track-label">{{ $t("authLayout.selectTrack") }}</div>
           <div class="track-pills">
             <button
               v-for="t in tracks"
@@ -119,49 +91,41 @@ const tracks: { key: TrackKey; en: string; km: string }[] = [
               :class="{ active: activeTrack === t.key }"
               @click="activeTrack = t.key"
             >
-              {{ lang === "EN" ? t.en : t.km }}
+              {{ $t(t.labelKey) }}
             </button>
           </div>
         </div>
       </div>
 
-      <!-- Bottom Metrics by luk Leang Hay -->
+      <!-- Bottom Metrics -->
       <div class="hero-stats">
         <div class="stat-item">
           <div class="stat-value">14,500+</div>
-          <div class="stat-label">
-            {{ lang === "EN" ? "Active Scholars" : "និស្សិតកំពុងសិក្សា" }}
-          </div>
+          <div class="stat-label">{{ $t("authLayout.stats.scholars") }}</div>
         </div>
         <div class="stat-item">
           <div class="stat-value">96.8%</div>
-          <div class="stat-label">
-            {{ lang === "EN" ? "Graduate Placement" : "អត្រាមានការងារធ្វើ" }}
-          </div>
+          <div class="stat-label">{{ $t("authLayout.stats.placement") }}</div>
         </div>
         <div class="stat-item">
           <div class="stat-value">38 Majors</div>
-          <div class="stat-label">
-            {{ lang === "EN" ? "Accredited Programs" : "កម្មវិធីទទួលស្គាល់" }}
-          </div>
+          <div class="stat-label">{{ $t("authLayout.stats.programs") }}</div>
         </div>
       </div>
     </aside>
 
-    <!-- Right Workspace Panel by luk Leang Hay -->
+    <!-- Right Workspace Panel -->
     <main class="workspace-panel">
       <header class="workspace-topbar">
         <div class="campus-meta">
-          <span class="campus-name">
-            {{ lang === "EN" ? "Phnom Penh Campus" : "សាខាភ្នំពេញ" }}
-          </span>
+          <span class="campus-name">{{ $t("brand.campus") }}</span>
           <button
             type="button"
             class="lang-chip"
-            :title="lang === 'EN' ? 'Switch to Khmer' : 'Switch to English'"
+            :title="$t('common.switchLangTitle')"
             @click="toggleLanguage"
           >
-            {{ lang === "EN" ? "ខ្មែរ" : "EN" }}
+            {{ $t("common.switchLangBtn") }}
           </button>
         </div>
       </header>
@@ -171,17 +135,11 @@ const tracks: { key: TrackKey; en: string; km: string }[] = [
       </div>
 
       <footer class="workspace-footer">
-        <span>
-          {{
-            lang === "EN"
-              ? "© 2026 Chenla University Registrar & Admissions"
-              : "© 2026 ការិយាល័យសិក្សា និងចុះឈ្មោះ សាកលវិទ្យាល័យ ចេនឡា"
-          }}
-        </span>
+        <span>{{ $t("authLayout.footerCopyright") }}</span>
         <div class="footer-links">
-          <a href="#" @click.prevent>{{ lang === "EN" ? "Helpdesk" : "ជំនួយ" }}</a>
+          <a href="#" @click.prevent>{{ $t("authLayout.helpdesk") }}</a>
           <span>·</span>
-          <a href="#" @click.prevent>{{ lang === "EN" ? "System Status" : "ស្ថានភាពប្រព័ន្ធ" }}</a>
+          <a href="#" @click.prevent>{{ $t("authLayout.systemStatus") }}</a>
         </div>
       </footer>
     </main>
@@ -197,7 +155,6 @@ const tracks: { key: TrackKey; en: string; km: string }[] = [
   background: #f8f6f2;
 }
 
-/* Left Panel */
 .hero-panel {
   position: relative;
   overflow: hidden;
@@ -400,7 +357,6 @@ const tracks: { key: TrackKey; en: string; km: string }[] = [
   margin-top: 2px;
 }
 
-/* Right Panel */
 .workspace-panel {
   display: flex;
   flex-direction: column;
