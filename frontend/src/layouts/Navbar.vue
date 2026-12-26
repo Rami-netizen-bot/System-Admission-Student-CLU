@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { computed, inject, ref, type Ref } from "vue";
+import { computed } from "vue";
 import { useRouter } from "vue-router";
 import api from "../services/api";
 import { clearAdminSession, getAdminUser } from "../services/authSession";
+import { useAppLang } from "../i18n";
 import logoUrl from "../assets/logo_clu.png";
 
 const router = useRouter();
-const lang = inject<Ref<"EN" | "KM">>("lang", ref("EN"));
+const { toggleLanguage } = useAppLang();
 
 const user = computed(() => getAdminUser());
 
@@ -17,11 +18,6 @@ const initials = computed(() => {
   }
   return String(user.value.user_name || "AD").slice(0, 2).toUpperCase();
 });
-
-const toggleLang = () => {
-  lang.value = lang.value === "EN" ? "KM" : "EN";
-  localStorage.setItem("clu_lang", lang.value);
-};
 
 const signOut = async () => {
   try {
@@ -45,14 +41,14 @@ const signOut = async () => {
         <div class="brand-meta">
           <div class="brand-top">
             <span class="uni-title">
-              {{ lang === "EN" ? "Chenla University" : "សាកលវិទ្យាល័យ ចេនឡា" }}
+              {{ $t("brand.university") }}
             </span>
             <span class="admin-badge">
-              {{ lang === "EN" ? "ADMIN PORTAL" : "ប្រព័ន្ធរដ្ឋបាល" }}
+              {{ $t("brand.adminBadge") }}
             </span>
           </div>
           <span class="brand-sub">
-            {{ lang === "EN" ? "Registrar & Admissions Console" : "ប្រព័ន្ធគ្រប់គ្រងការចុះឈ្មោះ និងសិក្សា" }}
+            {{ $t("brand.consoleSub") }}
           </span>
         </div>
       </router-link>
@@ -60,8 +56,13 @@ const signOut = async () => {
       <div class="spacer"></div>
 
       <div class="nav-actions">
-        <button type="button" class="pill-btn" @click="toggleLang">
-          {{ lang === "EN" ? "ខ្មែរ" : "EN" }}
+        <button
+          type="button"
+          class="pill-btn"
+          :title="$t('common.switchLangTitle')"
+          @click="toggleLanguage"
+        >
+          {{ $t("common.switchLangBtn") }}
         </button>
 
         <div class="admin-chip">
@@ -70,7 +71,7 @@ const signOut = async () => {
         </div>
 
         <button type="button" class="pill-btn logout" @click="signOut">
-          {{ lang === "EN" ? "Sign out" : "ចាកចេញ" }}
+          {{ $t("common.signOut") }}
         </button>
       </div>
     </div>
