@@ -52,9 +52,9 @@ const routes: RouteRecordRaw[] = [
         component: () => import("../views/student/CourseDetailView.vue"),
       },
       {
-        path: "schedule",
-        name: "StudentSchedule",
-        component: () => import("../views/student/ScheduleView.vue"),
+        path: "schedules",
+        name: "admin-schedules",
+        component: () => import("../views/admin/SchedulesView.vue"),
       },
       {
         path: "application",
@@ -113,7 +113,7 @@ const routes: RouteRecordRaw[] = [
         name: "AdminApplicationReview",
         component: () => import("../views/admin/ApplicationReviewView.vue"),
       },
-     {
+      {
         path: "courses",
         name: "AdminCourses",
         component: () => import("../views/admin/CoursesView.vue"),
@@ -135,20 +135,20 @@ const routes: RouteRecordRaw[] = [
       },
       {
         path: "schedules",
-        name: "AdminSchedules",
-        component: () => import("../views/admin/AdminResourcesView.vue"),
+        name: "admin-schedules",
+        component: () => import("../views/admin/SchedulesView.vue"),
       },
       {
         path: "instructors",
         name: "AdminInstructors",
         component: () => import("../views/admin/AdminResourcesView.vue"),
       },
-     {
+      {
         path: "programs",
         name: "AdminPrograms",
         component: () => import("../views/admin/ProgramsView.vue"),
       },
-     {
+      {
         path: "semesters",
         name: "AdminSemesters",
         component: () => import("../views/admin/SemestersView.vue"),
@@ -158,7 +158,7 @@ const routes: RouteRecordRaw[] = [
         name: "AdminClassrooms",
         component: () => import("../views/admin/ClassroomsView.vue"),
       },
-     {
+      {
         path: "users",
         name: "AdminUsers",
         component: () => import("../views/admin/UsersView.vue"),

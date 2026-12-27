@@ -1,858 +1,1350 @@
 <script setup lang="ts">
-import { ref, reactive, computed, watch, onMounted } from 'vue';
-import { useRouter } from 'vue-router';
-import api from '../../services/api';
+import { ref, reactive, computed, onMounted } from "vue";
+import api from "../../services/api";
+import { useAppLang } from "../../i18n";
 
-const router = useRouter();
+const { t } = useAppLang();
 
+type TabKey = "instructors" | "classrooms" | "schedules";
+const activeTab = ref<TabKey>("schedules");
+
+const departments = ref<any[]>([]);
 const courses = ref<any[]>([]);
 const instructors = ref<any[]>([]);
 const classrooms = ref<any[]>([]);
-const semesters = ref<any[]>([]);
 const schedules = ref<any[]>([]);
-const students = ref<any[]>([]);
+
+const search = ref("");
+const filterDay = ref("");
+const filterRoom = ref("");
 
 const saving = ref(false);
-const feedback = ref('');
+const busyId = ref<number | null>(null);
+const feedback = ref("");
 const isError = ref(false);
 
-const weekDays = [
-  { id: 1, label: 'Mon' },
-  { id: 2, label: 'Tue' },
-  { id: 3, label: 'Wed' },
-  { id: 4, label: 'Thu' },
-  { id: 5, label: 'Fri' },
-  { id: 6, label: 'Sat' },
-];
+const editingInstructorId = ref<number | null>(null);
+const editingClassroomId = ref<number | null>(null);
+const editingScheduleId = ref<number | null>(null);
 
-const form = reactive({
-  course_id: '' as number | string,
-  instructor_id: '' as number | string,
-  classroom_id: '' as number | string,
-  semester_id: '' as number | string,
-  days: [1, 3] as number[],
-  start_time: '09:00',
-  end_time: '10:30',
-  first_class_date: '',
-  last_class_date: '',
-  assign_mode: 'group' as 'group' | 'selected' | 'program',
-  group_name: 'BBA Year 1, Group A',
-  student_search: '',
-  extra_students: [] as any[],
-  save_anyway: false,
-  email_students: true,
+const instructorForm = reactive({
+  department_id: "" as number | string,
+  name: "",
+  phone: "",
 });
 
-const loadData = async () => {
+const classroomForm = reactive({
+  building: "",
+  room_number: "",
+  capacity: 35,
+});
+
+const scheduleForm = reactive({
+  course_id: "" as number | string,
+  instructor_id: "" as number | string,
+  classroom_id: "" as number | string,
+  day_of_week: "Monday",
+  start_time: "08:00",
+  end_time: "10:00",
+});
+
+const dayOptions = [
+  { value: "Monday", labelKey: "schedules.days.mon" },
+  { value: "Tuesday", labelKey: "schedules.days.tue" },
+  { value: "Wednesday", labelKey: "schedules.days.wed" },
+  { value: "Thursday", labelKey: "schedules.days.thu" },
+  { value: "Friday", labelKey: "schedules.days.fri" },
+  { value: "Saturday", labelKey: "schedules.days.sat" },
+  { value: "Sunday", labelKey: "schedules.days.sun" },
+];
+
+const dayMap: Record<string, string> = {
+  "1": "Monday",
+  "2": "Tuesday",
+  "3": "Wednesday",
+  "4": "Thursday",
+  "5": "Friday",
+  "6": "Saturday",
+  "7": "Sunday",
+};
+
+const normalizeDay = (day: unknown): string => {
+  const s = String(day ?? "");
+  return dayMap[s] || s || "Monday";
+};
+
+const formatTime = (timeStr?: string) => {
+  if (!timeStr) return "";
+  return timeStr.slice(0, 5);
+};
+
+const loadAll = async () => {
   try {
-    const [courseRes, instRes, roomRes, semRes, schedRes, studRes] =
-      await Promise.all([
-        api.get('/courses'),
-        api.get('/instructors'),
-        api.get('/classrooms'),
-        api.get('/semesters'),
-        api.get('/course-schedules'),
-        api.get('/students').catch(() => ({ data: { data: [] } })),
-      ]);
-
-    courses.value = courseRes.data.data || [];
-    instructors.value = instRes.data.data || [];
-    classrooms.value = roomRes.data.data || [];
-    semesters.value = semRes.data.data || [];
-    schedules.value = schedRes.data.data || [];
-    students.value = studRes.data.data || [];
-
-    if (courses.value.length && !form.course_id) {
-      form.course_id = courses.value[0].id;
-    }
-    if (classrooms.value.length && !form.classroom_id) {
-      form.classroom_id = classrooms.value[0].id;
-    }
-    const currentSem =
-      semesters.value.find((s) => s.is_current) || semesters.value[0];
-    if (currentSem && !form.semester_id) {
-      form.semester_id = currentSem.id;
-      form.first_class_date = currentSem.start_date?.slice(0, 10) || '';
-      form.last_class_date = currentSem.end_date?.slice(0, 10) || '';
-    }
+    const [deptRes, courseRes, instRes, roomRes, schedRes] = await Promise.all([
+      api.get("/departments"),
+      api.get("/courses"),
+      api.get("/instructors"),
+      api.get("/classrooms"),
+      api.get("/course-schedules"),
+    ]);
+    departments.value = deptRes.data?.data || deptRes.data || [];
+    courses.value = courseRes.data?.data || courseRes.data || [];
+    instructors.value = instRes.data?.data || instRes.data || [];
+    classrooms.value = roomRes.data?.data || roomRes.data || [];
+    schedules.value = schedRes.data?.data || schedRes.data || [];
   } catch (err: any) {
     isError.value = true;
     feedback.value =
-      err.response?.data?.message || 'Unable to load scheduling data.';
+      err.response?.data?.message || t("schedules.messages.loadError");
   }
 };
 
-const selectedCourse = computed(() =>
-  courses.value.find((c) => Number(c.id) === Number(form.course_id))
-);
-const selectedClassroom = computed(() =>
-  classrooms.value.find((r) => Number(r.id) === Number(form.classroom_id))
-);
-const selectedInstructor = computed(() =>
-  instructors.value.find((i) => Number(i.id) === Number(form.instructor_id))
-);
-
-watch(
-  () => form.course_id,
-  () => {
-    if (selectedCourse.value?.instructor_id) {
-      form.instructor_id = selectedCourse.value.instructor_id;
-    }
-    if (selectedCourse.value?.semester_id) {
-      form.semester_id = selectedCourse.value.semester_id;
-    }
-  }
-);
-
-const toggleDay = (dayId: number) => {
-  const idx = form.days.indexOf(dayId);
-  if (idx >= 0) {
-    if (form.days.length > 1) form.days.splice(idx, 1);
-  } else {
-    form.days.push(dayId);
-    form.days.sort((a, b) => a - b);
-  }
-};
-
-const matchingStudents = computed(() => {
-  const q = form.student_search.trim().toLowerCase();
-  if (!q) return [];
-  return students.value
-    .filter(
-      (s) =>
-        !form.extra_students.some((ex) => ex.id === s.id) &&
-        ((s.full_name || '').toLowerCase().includes(q) ||
-          (s.student_no || '').toLowerCase().includes(q))
-    )
-    .slice(0, 6);
+const stats = computed(() => {
+  const totalCapacity = classrooms.value.reduce(
+    (sum, r) => sum + Number(r.capacity ?? 0),
+    0
+  );
+  return {
+    instructors: instructors.value.length,
+    classrooms: classrooms.value.length,
+    schedules: schedules.value.length,
+    totalCapacity,
+  };
 });
 
-const addStudent = (student: any) => {
-  if (!form.extra_students.some((s) => s.id === student.id)) {
-    form.extra_students.push(student);
-  }
-  form.student_search = '';
-};
-
-const removeStudent = (id: number) => {
-  form.extra_students = form.extra_students.filter((s) => s.id !== id);
-};
-
-const groupOptions = computed(() => {
-  const depts = [
-    ...new Set(students.value.map((s) => s.department_name).filter(Boolean)),
-  ];
-  return depts.length
-    ? depts.map((d) => `${d} Year 1, Group A`)
-    : ['BBA Year 1, Group A', 'BSCS Year 1, Group A', 'Engineering Year 1, Group A'];
+const filteredInstructors = computed(() => {
+  const q = search.value.trim().toLowerCase();
+  if (!q) return instructors.value;
+  return instructors.value.filter(
+    (i) =>
+      (i.name || "").toLowerCase().includes(q) ||
+      (i.phone || "").toLowerCase().includes(q) ||
+      (i.department?.name || "").toLowerCase().includes(q)
+  );
 });
 
-const assignedStudents = computed(() => {
-  if (form.assign_mode === 'selected') {
-    return form.extra_students;
-  }
-  if (form.assign_mode === 'program' && selectedCourse.value?.department?.name) {
-    const deptName = selectedCourse.value.department.name.toLowerCase();
-    const matched = students.value.filter(
-      (s) => (s.department_name || '').toLowerCase() === deptName
-    );
-    return matched.length ? matched : students.value;
-  }
-  const map = new Map<number, any>();
-  students.value.forEach((s) => map.set(s.id, s));
-  form.extra_students.forEach((s) => map.set(s.id, s));
-  return Array.from(map.values());
+const filteredClassrooms = computed(() => {
+  const q = search.value.trim().toLowerCase();
+  if (!q) return classrooms.value;
+  return classrooms.value.filter(
+    (r) =>
+      (r.building || "").toLowerCase().includes(q) ||
+      (r.room_number || "").toLowerCase().includes(q)
+  );
 });
 
-// ---- Live Conflict Checks ----
-const toMinutes = (t?: string) => {
-  const [h = 0, m = 0] = String(t || '00:00')
-    .slice(0, 5)
-    .split(':')
-    .map(Number);
-  return h * 60 + m;
-};
-
-const overlapsSelectedSlot = (s: any) =>
-  form.days.includes(Number(s.day_of_week)) &&
-  toMinutes(s.start_time) < toMinutes(form.end_time) &&
-  toMinutes(s.end_time) > toMinutes(form.start_time);
-
-const classroomFree = computed(
-  () =>
-    !schedules.value.some(
-      (s) =>
-        Number(s.classroom_id) === Number(form.classroom_id) &&
-        overlapsSelectedSlot(s)
-    )
-);
-
-const instructorFree = computed(() => {
-  if (!form.instructor_id) return true;
-  return !schedules.value.some((s) => {
-    const course =
-      courses.value.find((c) => Number(c.id) === Number(s.course_id)) ||
-      s.course;
-    return (
-      Number(course?.instructor_id) === Number(form.instructor_id) &&
-      overlapsSelectedSlot(s)
-    );
+const filteredSchedules = computed(() => {
+  const q = search.value.trim().toLowerCase();
+  return schedules.value.filter((s) => {
+    const courseText = `${s.course?.code || ""} ${s.course?.title || ""} ${s.subject_name || ""}`.toLowerCase();
+    const instText = (s.instructor?.name || "").toLowerCase();
+    const matchText = !q || courseText.includes(q) || instText.includes(q);
+    const matchDay =
+      !filterDay.value || normalizeDay(s.day_of_week) === filterDay.value;
+    const matchRoom =
+      !filterRoom.value ||
+      String(s.classroom_id || s.classroom?.id || "") === String(filterRoom.value);
+    return matchText && matchDay && matchRoom;
   });
 });
 
-const roomCapacity = computed(() =>
-  Number(selectedClassroom.value?.capacity || 40)
-);
+const switchTab = (tab: TabKey) => {
+  activeTab.value = tab;
+  search.value = "";
+  filterDay.value = "";
+  filterRoom.value = "";
+  feedback.value = "";
+  isError.value = false;
+};
 
-const headcount = computed(() => assignedStudents.value.length);
+// --- Instructors CRUD ---
+const resetInstructorForm = () => {
+  editingInstructorId.value = null;
+  instructorForm.department_id = "";
+  instructorForm.name = "";
+  instructorForm.phone = "";
+};
 
-const capacityOk = computed(() => headcount.value <= roomCapacity.value);
+const startEditInstructor = (inst: any) => {
+  editingInstructorId.value = inst.id;
+  instructorForm.department_id = inst.department_id || "";
+  instructorForm.name = inst.name || "";
+  instructorForm.phone = inst.phone || "";
+  feedback.value = t("schedules.messages.editing", { name: inst.name });
+  isError.value = false;
+};
 
-const dayNamesText = computed(() =>
-  form.days
-    .map((id) => weekDays.find((d) => d.id === id)?.label)
-    .filter(Boolean)
-    .join(' / ')
-);
-
-const saveSchedule = async (addAnother = false) => {
-  if (!form.course_id || !form.classroom_id || !form.days.length) return;
-  if ((!classroomFree.value || !instructorFree.value) && !form.save_anyway) {
+const submitInstructor = async () => {
+  if (!instructorForm.name.trim() || !instructorForm.department_id) {
     isError.value = true;
-    feedback.value =
-      'Resolve the classroom/instructor conflict or check "Save anyway and notify them".';
+    feedback.value = t("schedules.messages.validationRequired");
     return;
   }
-
   saving.value = true;
-  feedback.value = '';
+  feedback.value = "";
   isError.value = false;
 
+  const payload = {
+    department_id: Number(instructorForm.department_id),
+    name: instructorForm.name.trim(),
+    phone: instructorForm.phone.trim() || null,
+  };
+
   try {
-    await api.post('/course-schedules', {
-      course_id: Number(form.course_id),
-      classroom_id: Number(form.classroom_id),
-      days: form.days,
-      start_time: form.start_time,
-      end_time: form.end_time,
-      group_name:
-        form.assign_mode === 'group' ? form.group_name : 'Selected students',
-      force: form.save_anyway,
-    });
-
-    if (form.email_students) {
-      await api
-        .post('/announcements', {
-          audience: 'active',
-          message: `New class scheduled: ${selectedCourse.value?.code || ''} (${dayNamesText.value} ${form.start_time}–${form.end_time}, Room ${selectedClassroom.value?.room_number || ''}).`,
-        })
-        .catch(() => null);
-    }
-
-    if (addAnother) {
-      feedback.value = 'Schedule saved. Ready to add another session.';
-      form.extra_students = [];
-      await loadData();
+    if (editingInstructorId.value) {
+      await api.put(`/instructors/${editingInstructorId.value}`, payload);
+      feedback.value = t("schedules.messages.updated");
     } else {
-      router.push('/admin/schedules');
+      await api.post("/instructors", payload);
+      feedback.value = t("schedules.messages.created");
     }
+    resetInstructorForm();
+    await loadAll();
   } catch (err: any) {
     isError.value = true;
     feedback.value =
-      err.response?.data?.error ||
-      err.response?.data?.message ||
-      'Could not save schedule.';
+      err.response?.data?.message || t("schedules.messages.saveError");
   } finally {
     saving.value = false;
   }
 };
 
-onMounted(loadData);
+const deleteInstructor = async (inst: any) => {
+  if (!confirm(t("schedules.messages.confirmDelete", { name: inst.name }))) return;
+  busyId.value = inst.id;
+  try {
+    await api.delete(`/instructors/${inst.id}`);
+    if (editingInstructorId.value === inst.id) resetInstructorForm();
+    feedback.value = t("schedules.messages.deleted");
+    await loadAll();
+  } catch (err: any) {
+    isError.value = true;
+    feedback.value =
+      err.response?.data?.message || t("schedules.messages.deleteError");
+  } finally {
+    busyId.value = null;
+  }
+};
+
+// --- Classrooms CRUD ---
+const resetClassroomForm = () => {
+  editingClassroomId.value = null;
+  classroomForm.building = "";
+  classroomForm.room_number = "";
+  classroomForm.capacity = 35;
+};
+
+const startEditClassroom = (room: any) => {
+  editingClassroomId.value = room.id;
+  classroomForm.building = room.building || "";
+  classroomForm.room_number = room.room_number || "";
+  classroomForm.capacity = Number(room.capacity || 35);
+  feedback.value = t("schedules.messages.editing", { name: room.room_number });
+  isError.value = false;
+};
+
+const submitClassroom = async () => {
+  if (!classroomForm.building.trim() || !classroomForm.room_number.trim()) {
+    isError.value = true;
+    feedback.value = t("schedules.messages.validationRequired");
+    return;
+  }
+  saving.value = true;
+  feedback.value = "";
+  isError.value = false;
+
+  const payload = {
+    building: classroomForm.building.trim(),
+    room_number: classroomForm.room_number.trim(),
+    capacity: Math.max(1, Number(classroomForm.capacity) || 35),
+  };
+
+  try {
+    if (editingClassroomId.value) {
+      await api.put(`/classrooms/${editingClassroomId.value}`, payload);
+      feedback.value = t("schedules.messages.updated");
+    } else {
+      await api.post("/classrooms", payload);
+      feedback.value = t("schedules.messages.created");
+    }
+    resetClassroomForm();
+    await loadAll();
+  } catch (err: any) {
+    isError.value = true;
+    feedback.value =
+      err.response?.data?.message || t("schedules.messages.saveError");
+  } finally {
+    saving.value = false;
+  }
+};
+
+const deleteClassroom = async (room: any) => {
+  if (!confirm(t("schedules.messages.confirmDelete", { name: room.room_number }))) return;
+  busyId.value = room.id;
+  try {
+    await api.delete(`/classrooms/${room.id}`);
+    if (editingClassroomId.value === room.id) resetClassroomForm();
+    feedback.value = t("schedules.messages.deleted");
+    await loadAll();
+  } catch (err: any) {
+    isError.value = true;
+    feedback.value =
+      err.response?.data?.message || t("schedules.messages.deleteError");
+  } finally {
+    busyId.value = null;
+  }
+};
+
+// --- Schedules CRUD ---
+const resetScheduleForm = () => {
+  editingScheduleId.value = null;
+  scheduleForm.course_id = "";
+  scheduleForm.instructor_id = "";
+  scheduleForm.classroom_id = "";
+  scheduleForm.day_of_week = "Monday";
+  scheduleForm.start_time = "08:00";
+  scheduleForm.end_time = "10:00";
+};
+
+const startEditSchedule = (s: any) => {
+  editingScheduleId.value = s.id;
+  scheduleForm.course_id = s.course_id || "";
+  scheduleForm.instructor_id = s.instructor_id || "";
+  scheduleForm.classroom_id = s.classroom_id || "";
+  scheduleForm.day_of_week = normalizeDay(s.day_of_week);
+  scheduleForm.start_time = formatTime(s.start_time) || "08:00";
+  scheduleForm.end_time = formatTime(s.end_time) || "10:00";
+  feedback.value = t("schedules.messages.editing", {
+    name: s.course?.code || s.subject_name || `#${s.id}`,
+  });
+  isError.value = false;
+};
+
+const submitSchedule = async () => {
+  if (!scheduleForm.course_id || !scheduleForm.classroom_id) {
+    isError.value = true;
+    feedback.value = t("schedules.messages.validationRequired");
+    return;
+  }
+  saving.value = true;
+  feedback.value = "";
+  isError.value = false;
+
+  const payload = {
+    course_id: Number(scheduleForm.course_id),
+    instructor_id: scheduleForm.instructor_id
+      ? Number(scheduleForm.instructor_id)
+      : null,
+    classroom_id: Number(scheduleForm.classroom_id),
+    day_of_week: scheduleForm.day_of_week,
+    start_time: scheduleForm.start_time,
+    end_time: scheduleForm.end_time,
+  };
+
+  try {
+    if (editingScheduleId.value) {
+      await api.put(`/course-schedules/${editingScheduleId.value}`, payload);
+      feedback.value = t("schedules.messages.updated");
+    } else {
+      await api.post("/course-schedules", payload);
+      feedback.value = t("schedules.messages.created");
+    }
+    resetScheduleForm();
+    await loadAll();
+  } catch (err: any) {
+    isError.value = true;
+    feedback.value =
+      err.response?.data?.message || t("schedules.messages.saveError");
+  } finally {
+    saving.value = false;
+  }
+};
+
+const deleteSchedule = async (s: any) => {
+  const label = s.course?.code || s.subject_name || `#${s.id}`;
+  if (!confirm(t("schedules.messages.confirmDelete", { name: label }))) return;
+  busyId.value = s.id;
+  try {
+    await api.delete(`/course-schedules/${s.id}`);
+    if (editingScheduleId.value === s.id) resetScheduleForm();
+    feedback.value = t("schedules.messages.deleted");
+    await loadAll();
+  } catch (err: any) {
+    isError.value = true;
+    feedback.value =
+      err.response?.data?.message || t("schedules.messages.deleteError");
+  } finally {
+    busyId.value = null;
+  }
+};
+
+onMounted(loadAll);
 </script>
 
 <template>
-  <div class="add-schedule-admin">
-    <router-link to="/admin/schedules" class="back-link">
-      Back to schedules
-    </router-link>
+  <div class="schedules-admin">
+    <!-- Hero Header -->
+    <header class="hero-header">
+      <div class="hero-copy">
+        <span class="hero-kicker">{{ $t("schedules.eyebrow") }}</span>
+        <h1>{{ $t("schedules.title") }}</h1>
+        <p>{{ $t("schedules.subtitle") }}</p>
+      </div>
+    </header>
 
-    <div class="page-header">
-      <h1>Add schedule</h1>
-      <p>Choose the class time, then who attends.</p>
+    <!-- KPI Summary Strip -->
+    <section class="stats-strip">
+      <div class="stat-tile">
+        <span class="stat-label">{{ $t("schedules.stats.instructors") }}</span>
+        <strong class="stat-value">{{ stats.instructors }}</strong>
+        <span class="stat-foot">{{ $t("schedules.stats.instructorsFoot") }}</span>
+      </div>
+      <div class="stat-tile accent-green">
+        <span class="stat-label">{{ $t("schedules.stats.classrooms") }}</span>
+        <strong class="stat-value">{{ stats.classrooms }}</strong>
+        <span class="stat-foot">{{ $t("schedules.stats.classroomsFoot") }}</span>
+      </div>
+      <div class="stat-tile accent-gold">
+        <span class="stat-label">{{ $t("schedules.stats.classes") }}</span>
+        <strong class="stat-value">{{ stats.schedules }}</strong>
+        <span class="stat-foot">{{ $t("schedules.stats.classesFoot") }}</span>
+      </div>
+      <div class="stat-tile accent-maroon">
+        <span class="stat-label">{{ $t("schedules.stats.capacity") }}</span>
+        <strong class="stat-value">{{ stats.totalCapacity }}</strong>
+        <span class="stat-foot">{{ $t("schedules.stats.capacityFoot") }}</span>
+      </div>
+    </section>
+
+    <!-- Feedback Banner -->
+    <div v-if="feedback" class="alert-banner" :class="{ error: isError }">
+      <span class="alert-dot"></span>
+      <span>{{ feedback }}</span>
     </div>
 
-    <p v-if="feedback" class="feedback" :class="{ error: isError }">
-      {{ feedback }}
-    </p>
+    <!-- 3-Tab Pill Switcher -->
+    <div class="tab-bar" role="tablist">
+      <button
+        type="button"
+        role="tab"
+        class="tab-pill"
+        :class="{ active: activeTab === 'instructors' }"
+        @click="switchTab('instructors')"
+      >
+        {{ $t("schedules.tabs.instructors") }}
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="tab-pill"
+        :class="{ active: activeTab === 'classrooms' }"
+        @click="switchTab('classrooms')"
+      >
+        {{ $t("schedules.tabs.classrooms") }}
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="tab-pill"
+        :class="{ active: activeTab === 'schedules' }"
+        @click="switchTab('schedules')"
+      >
+        {{ $t("schedules.tabs.schedules") }}
+      </button>
+    </div>
 
-    <div class="workspace-grid">
-      <!-- Left Column: Class Session + Assign to Students -->
-      <div class="left-stack">
-        <!-- Card 1: Class session -->
-        <section class="panel-card">
-          <h2>Class session</h2>
+    <!-- ================= TAB 1: INSTRUCTORS ================= -->
+    <div v-if="activeTab === 'instructors'" class="workspace-grid">
+      <section class="panel-card list-card">
+        <div class="card-head">
+          <div>
+            <h2>{{ $t("schedules.instructors.title") }}</h2>
+            <p class="card-sub">{{ $t("schedules.instructors.subtitle") }}</p>
+          </div>
+          <span class="count-badge">
+            {{
+              $t("schedules.instructors.count", {
+                count: filteredInstructors.length,
+              })
+            }}
+          </span>
+        </div>
 
-          <div class="grid-2">
-            <div class="field">
-              <label for="sess-course">Course</label>
-              <select id="sess-course" v-model="form.course_id" required>
-                <option value="" disabled>Select course</option>
-                <option v-for="c in courses" :key="c.id" :value="c.id">
-                  {{ c.code }} · {{ c.title }}
-                </option>
-              </select>
-            </div>
+        <div class="search-box">
+          <svg class="search-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="7" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+          <input
+            v-model="search"
+            type="text"
+            :placeholder="$t('schedules.instructors.searchPlaceholder')"
+          />
+        </div>
 
-            <div class="field">
-              <label for="sess-inst">Instructor</label>
-              <select id="sess-inst" v-model="form.instructor_id">
-                <option value="">TBA / Unassigned</option>
-                <option v-for="i in instructors" :key="i.id" :value="i.id">
-                  {{ i.name }}
-                </option>
-              </select>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>{{ $t("schedules.instructors.name") }}</th>
+                <th>{{ $t("schedules.instructors.department") }}</th>
+                <th>{{ $t("schedules.instructors.phone") }}</th>
+                <th>{{ $t("schedules.table.action") }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="inst in filteredInstructors" :key="inst.id">
+                <td><strong class="primary-txt">{{ inst.name }}</strong></td>
+                <td>
+                  <span class="room-pill">{{ inst.department?.name || "—" }}</span>
+                </td>
+                <td>{{ inst.phone || "—" }}</td>
+                <td class="actions-cell">
+                  <button type="button" class="btn-sm edit" @click="startEditInstructor(inst)">
+                    {{ $t("schedules.actions.edit") }}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-sm delete"
+                    :disabled="busyId === inst.id"
+                    @click="deleteInstructor(inst)"
+                  >
+                    {{ $t("schedules.actions.delete") }}
+                  </button>
+                </td>
+              </tr>
+              <tr v-if="!filteredInstructors.length">
+                <td colspan="4" class="empty-row">{{ $t("schedules.instructors.empty") }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <aside class="panel-card form-card">
+        <div class="form-banner">
+          <div class="form-banner-left">
+            <span class="form-badge-ic">{{ editingInstructorId ? "✎" : "+" }}</span>
+            <div>
+              <h2>
+                {{
+                  editingInstructorId
+                    ? $t("schedules.instructors.editTitle")
+                    : $t("schedules.instructors.addTitle")
+                }}
+              </h2>
+              <p>{{ $t("schedules.instructors.formSub") }}</p>
             </div>
           </div>
+          <button v-if="editingInstructorId" type="button" class="cancel-link" @click="resetInstructorForm">
+            {{ $t("schedules.actions.cancel") }}
+          </button>
+        </div>
 
-          <div class="grid-2 mt-14">
-            <div class="field">
-              <label for="sess-room">Classroom</label>
-              <select id="sess-room" v-model="form.classroom_id" required>
-                <option value="" disabled>Select classroom</option>
-                <option v-for="r in classrooms" :key="r.id" :value="r.id">
-                  Room {{ r.room_number }}, capacity {{ r.capacity }}
-                </option>
-              </select>
-            </div>
+        <form @submit.prevent="submitInstructor" class="side-form">
+          <div class="field">
+            <label>{{ $t("schedules.instructors.department") }}</label>
+            <select v-model="instructorForm.department_id" required>
+              <option value="" disabled>{{ $t("schedules.instructors.selectDept") }}</option>
+              <option v-for="d in departments" :key="d.id" :value="d.id">{{ d.name }}</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>{{ $t("schedules.instructors.name") }}</label>
+            <input
+              v-model="instructorForm.name"
+              type="text"
+              :placeholder="$t('schedules.instructors.namePlaceholder')"
+              required
+            />
+          </div>
+          <div class="field">
+            <label>{{ $t("schedules.instructors.phone") }}</label>
+            <input
+              v-model="instructorForm.phone"
+              type="text"
+              :placeholder="$t('schedules.instructors.phonePlaceholder')"
+            />
+          </div>
+          <button type="submit" class="btn-submit" :disabled="saving">
+            {{ saving ? $t("schedules.actions.saving") : $t("schedules.instructors.saveBtn") }}
+          </button>
+        </form>
+      </aside>
+    </div>
 
-            <div class="field">
-              <label for="sess-sem">Semester</label>
-              <select id="sess-sem" v-model="form.semester_id">
-                <option v-for="s in semesters" :key="s.id" :value="s.id">
-                  {{ s.name }}
-                </option>
-              </select>
+    <!-- ================= TAB 2: CLASSROOMS ================= -->
+    <div v-else-if="activeTab === 'classrooms'" class="workspace-grid">
+      <section class="panel-card list-card">
+        <div class="card-head">
+          <div>
+            <h2>{{ $t("schedules.classrooms.title") }}</h2>
+            <p class="card-sub">{{ $t("schedules.classrooms.subtitle") }}</p>
+          </div>
+          <span class="count-badge">
+            {{
+              $t("schedules.classrooms.count", {
+                count: filteredClassrooms.length,
+              })
+            }}
+          </span>
+        </div>
+
+        <div class="search-box">
+          <svg class="search-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="7" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+          <input
+            v-model="search"
+            type="text"
+            :placeholder="$t('schedules.classrooms.searchPlaceholder')"
+          />
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>{{ $t("schedules.classrooms.building") }}</th>
+                <th>{{ $t("schedules.classrooms.roomNumber") }}</th>
+                <th>{{ $t("schedules.classrooms.capacity") }}</th>
+                <th>{{ $t("schedules.table.action") }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="room in filteredClassrooms" :key="room.id">
+                <td><strong class="primary-txt">{{ room.building }}</strong></td>
+                <td><span class="room-pill">{{ room.room_number }}</span></td>
+                <td>{{ room.capacity }}</td>
+                <td class="actions-cell">
+                  <button type="button" class="btn-sm edit" @click="startEditClassroom(room)">
+                    {{ $t("schedules.actions.edit") }}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-sm delete"
+                    :disabled="busyId === room.id"
+                    @click="deleteClassroom(room)"
+                  >
+                    {{ $t("schedules.actions.delete") }}
+                  </button>
+                </td>
+              </tr>
+              <tr v-if="!filteredClassrooms.length">
+                <td colspan="4" class="empty-row">{{ $t("schedules.classrooms.empty") }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <aside class="panel-card form-card">
+        <div class="form-banner">
+          <div class="form-banner-left">
+            <span class="form-badge-ic">{{ editingClassroomId ? "✎" : "+" }}</span>
+            <div>
+              <h2>
+                {{
+                  editingClassroomId
+                    ? $t("schedules.classrooms.editTitle")
+                    : $t("schedules.classrooms.addTitle")
+                }}
+              </h2>
+              <p>{{ $t("schedules.classrooms.formSub") }}</p>
             </div>
           </div>
+          <button v-if="editingClassroomId" type="button" class="cancel-link" @click="resetClassroomForm">
+            {{ $t("schedules.actions.cancel") }}
+          </button>
+        </div>
 
-          <!-- Days checkboxes -->
-          <div class="field mt-14">
-            <label>Days</label>
-            <div class="days-row">
-              <button
-                v-for="d in weekDays"
-                :key="d.id"
-                type="button"
-                class="day-pill"
-                :class="{ active: form.days.includes(d.id) }"
-                @click="toggleDay(d.id)"
-              >
-                <span class="box">{{
-                  form.days.includes(d.id) ? '✓' : ''
-                }}</span>
-                {{ d.label }}
-              </button>
-            </div>
+        <form @submit.prevent="submitClassroom" class="side-form">
+          <div class="field">
+            <label>{{ $t("schedules.classrooms.building") }}</label>
+            <input
+              v-model="classroomForm.building"
+              type="text"
+              :placeholder="$t('schedules.classrooms.buildingPlaceholder')"
+              required
+            />
+          </div>
+          <div class="field">
+            <label>{{ $t("schedules.classrooms.roomNumber") }}</label>
+            <input
+              v-model="classroomForm.room_number"
+              type="text"
+              :placeholder="$t('schedules.classrooms.roomPlaceholder')"
+              required
+            />
+          </div>
+          <div class="field">
+            <label>{{ $t("schedules.classrooms.capacity") }}</label>
+            <input
+              v-model.number="classroomForm.capacity"
+              type="number"
+              min="1"
+              max="300"
+              required
+            />
+          </div>
+          <button type="submit" class="btn-submit" :disabled="saving">
+            {{ saving ? $t("schedules.actions.saving") : $t("schedules.classrooms.saveBtn") }}
+          </button>
+        </form>
+      </aside>
+    </div>
+
+    <!-- ================= TAB 3: COURSE SCHEDULES ================= -->
+    <div v-else class="workspace-grid">
+      <section class="panel-card list-card">
+        <div class="card-head">
+          <div>
+            <h2>{{ $t("schedules.timetable.title") }}</h2>
+            <p class="card-sub">{{ $t("schedules.timetable.subtitle") }}</p>
+          </div>
+          <span class="count-badge">
+            {{
+              $t("schedules.timetable.count", {
+                count: filteredSchedules.length,
+              })
+            }}
+          </span>
+        </div>
+
+        <div class="filters-row">
+          <div class="search-box no-mb">
+            <svg class="search-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="7" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input
+              v-model="search"
+              type="text"
+              :placeholder="$t('schedules.timetable.searchPlaceholder')"
+            />
           </div>
 
-          <div class="grid-2 mt-14">
-            <div class="field">
-              <label for="sess-start">Start time</label>
-              <input
-                id="sess-start"
-                v-model="form.start_time"
-                type="time"
-                required
-              />
-            </div>
+          <select v-model="filterDay">
+            <option value="">{{ $t("schedules.timetable.allDays") }}</option>
+            <option v-for="d in dayOptions" :key="d.value" :value="d.value">
+              {{ $t(d.labelKey) }}
+            </option>
+          </select>
 
-            <div class="field">
-              <label for="sess-end">End time</label>
-              <input
-                id="sess-end"
-                v-model="form.end_time"
-                type="time"
-                required
-              />
+          <select v-model="filterRoom">
+            <option value="">{{ $t("schedules.timetable.allRooms") }}</option>
+            <option v-for="r in classrooms" :key="r.id" :value="r.id">
+              {{ r.room_number }}
+            </option>
+          </select>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>{{ $t("schedules.table.course") }}</th>
+                <th>{{ $t("schedules.table.instructor") }}</th>
+                <th>{{ $t("schedules.table.room") }}</th>
+                <th>{{ $t("schedules.table.dayTime") }}</th>
+                <th>{{ $t("schedules.table.action") }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="s in filteredSchedules" :key="s.id">
+                <td>
+                  <div class="course-cell">
+                    <span v-if="s.course?.code" class="code-chip">{{ s.course.code }}</span>
+                    <strong class="primary-txt">
+                      {{ s.course?.title || s.subject_name || "—" }}
+                    </strong>
+                  </div>
+                </td>
+                <td>{{ s.instructor?.name || "—" }}</td>
+                <td>
+                  <span class="room-pill">{{ s.classroom?.room_number || "—" }}</span>
+                </td>
+                <td>
+                  <span class="time-pill">
+                    {{ normalizeDay(s.day_of_week).slice(0, 3) }} ·
+                    {{ formatTime(s.start_time) }} - {{ formatTime(s.end_time) }}
+                  </span>
+                </td>
+                <td class="actions-cell">
+                  <button type="button" class="btn-sm edit" @click="startEditSchedule(s)">
+                    {{ $t("schedules.actions.edit") }}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-sm delete"
+                    :disabled="busyId === s.id"
+                    @click="deleteSchedule(s)"
+                  >
+                    {{ $t("schedules.actions.delete") }}
+                  </button>
+                </td>
+              </tr>
+              <tr v-if="!filteredSchedules.length">
+                <td colspan="5" class="empty-row">{{ $t("schedules.timetable.empty") }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <aside class="panel-card form-card">
+        <div class="form-banner">
+          <div class="form-banner-left">
+            <span class="form-badge-ic">{{ editingScheduleId ? "✎" : "+" }}</span>
+            <div>
+              <h2>
+                {{
+                  editingScheduleId
+                    ? $t("schedules.timetable.editTitle")
+                    : $t("schedules.timetable.addTitle")
+                }}
+              </h2>
+              <p>{{ $t("schedules.timetable.formSub") }}</p>
             </div>
           </div>
+          <button v-if="editingScheduleId" type="button" class="cancel-link" @click="resetScheduleForm">
+            {{ $t("schedules.actions.cancel") }}
+          </button>
+        </div>
 
-          <div class="grid-2 mt-14">
-            <div class="field">
-              <label for="sess-first">First class date</label>
-              <input
-                id="sess-first"
-                v-model="form.first_class_date"
-                type="date"
-              />
-            </div>
-
-            <div class="field">
-              <label for="sess-last">Last class date</label>
-              <input
-                id="sess-last"
-                v-model="form.last_class_date"
-                type="date"
-              />
-            </div>
-          </div>
-        </section>
-
-        <!-- Card 2: Assign to students -->
-        <section class="panel-card">
-          <h2>Assign to students</h2>
-
-          <div class="mode-row">
-            <button
-              type="button"
-              class="mode-pill"
-              :class="{ active: form.assign_mode === 'group' }"
-              @click="form.assign_mode = 'group'"
-            >
-              <span class="box">{{
-                form.assign_mode === 'group' ? '✓' : ''
-              }}</span>
-              Class group
-            </button>
-
-            <button
-              type="button"
-              class="mode-pill"
-              :class="{ active: form.assign_mode === 'selected' }"
-              @click="form.assign_mode = 'selected'"
-            >
-              <span class="box">{{
-                form.assign_mode === 'selected' ? '✓' : ''
-              }}</span>
-              Selected students
-            </button>
-
-            <button
-              type="button"
-              class="mode-pill"
-              :class="{ active: form.assign_mode === 'program' }"
-              @click="form.assign_mode = 'program'"
-            >
-              <span class="box">{{
-                form.assign_mode === 'program' ? '✓' : ''
-              }}</span>
-              All in program
-            </button>
-          </div>
-
-          <div v-if="form.assign_mode === 'group'" class="field mt-14">
-            <label for="assign-group">Class group</label>
-            <select id="assign-group" v-model="form.group_name">
-              <option v-for="g in groupOptions" :key="g" :value="g">
-                {{ g }}, {{ students.length }} students
+        <form @submit.prevent="submitSchedule" class="side-form">
+          <div class="field">
+            <label>{{ $t("schedules.table.course") }}</label>
+            <select v-model="scheduleForm.course_id" required>
+              <option value="" disabled>{{ $t("schedules.timetable.selectCourse") }}</option>
+              <option v-for="c in courses" :key="c.id" :value="c.id">
+                {{ c.code }} — {{ c.title }}
               </option>
             </select>
           </div>
 
-          <div class="field mt-14 search-wrap">
-            <label for="assign-search">Add individual students</label>
-            <input
-              id="assign-search"
-              v-model="form.student_search"
-              type="text"
-              placeholder="Search name or student ID"
-            />
-            <div v-if="matchingStudents.length" class="search-dropdown">
-              <button
-                v-for="st in matchingStudents"
-                :key="st.id"
-                type="button"
-                class="search-item"
-                @click="addStudent(st)"
-              >
-                <span>{{ st.full_name }}</span>
-                <small>{{ st.student_no }}</small>
-              </button>
+          <div class="field">
+            <label>{{ $t("schedules.table.instructor") }}</label>
+            <select v-model="scheduleForm.instructor_id">
+              <option value="">{{ $t("schedules.timetable.selectInstructor") }}</option>
+              <option v-for="i in instructors" :key="i.id" :value="i.id">
+                {{ i.name }}
+              </option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label>{{ $t("schedules.table.room") }}</label>
+            <select v-model="scheduleForm.classroom_id" required>
+              <option value="" disabled>{{ $t("schedules.timetable.selectRoom") }}</option>
+              <option v-for="r in classrooms" :key="r.id" :value="r.id">
+                {{ r.building }} · {{ r.room_number }}
+              </option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label>{{ $t("schedules.timetable.dayOfWeek") }}</label>
+            <select v-model="scheduleForm.day_of_week" required>
+              <option v-for="d in dayOptions" :key="d.value" :value="d.value">
+                {{ $t(d.labelKey) }}
+              </option>
+            </select>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>{{ $t("schedules.timetable.startTime") }}</label>
+              <input v-model="scheduleForm.start_time" type="time" required />
+            </div>
+            <div class="field">
+              <label>{{ $t("schedules.timetable.endTime") }}</label>
+              <input v-model="scheduleForm.end_time" type="time" required />
             </div>
           </div>
 
-          <div v-if="form.extra_students.length" class="chips-list">
-            <div
-              v-for="st in form.extra_students"
-              :key="st.id"
-              class="student-chip"
-            >
-              <span>{{ st.full_name }}, {{ st.student_no }}</span>
-              <button
-                type="button"
-                class="btn-remove"
-                @click="removeStudent(st.id)"
-              >
-                Remove
-              </button>
-            </div>
-          </div>
-        </section>
-
-        <!-- Bottom Action Buttons -->
-        <div class="bottom-actions">
-          <button
-            type="button"
-            class="btn-rust"
-            :disabled="saving"
-            @click="saveSchedule(false)"
-          >
-            {{ saving ? 'Saving...' : 'Save schedule' }}
+          <button type="submit" class="btn-submit" :disabled="saving">
+            {{ saving ? $t("schedules.actions.saving") : $t("schedules.timetable.saveBtn") }}
           </button>
-          <button
-            type="button"
-            class="btn-outline"
-            :disabled="saving"
-            @click="saveSchedule(true)"
-          >
-            Save and add another
-          </button>
-          <router-link to="/admin/schedules" class="btn-outline">
-            Cancel
-          </router-link>
-        </div>
-      </div>
-
-      <!-- Right Column: Conflict Check + Preview -->
-      <aside class="right-stack">
-        <!-- Card 1: Conflict check -->
-        <section class="panel-card">
-          <h2>Conflict check</h2>
-
-          <div class="check-row">
-            <span>Classroom free</span>
-            <strong :class="classroomFree ? 'ok' : 'bad'">
-              {{ classroomFree ? 'Yes' : 'No' }}
-            </strong>
-          </div>
-
-          <div class="check-row">
-            <span>Instructor free</span>
-            <strong :class="instructorFree ? 'ok' : 'bad'">
-              {{ instructorFree ? 'Yes' : 'No' }}
-            </strong>
-          </div>
-
-          <div class="check-row">
-            <span>Room capacity</span>
-            <strong :class="capacityOk ? 'ok' : 'bad'">
-              {{ headcount }} of {{ roomCapacity }}
-            </strong>
-          </div>
-
-          <div class="check-row">
-            <span>Student clashes</span>
-            <strong :class="classroomFree ? 'ok' : 'bad'">
-              {{ classroomFree ? '0 students' : 'Overlap detected' }}
-            </strong>
-          </div>
-
-          <p v-if="!classroomFree" class="clash-note">
-            Room {{ selectedClassroom?.room_number }} already has a class during
-            {{ dayNamesText }} {{ form.start_time }}.
-          </p>
-
-          <label class="checkbox-line mt-14">
-            <input v-model="form.save_anyway" type="checkbox" />
-            <span>Save anyway and notify them</span>
-          </label>
-        </section>
-
-        <!-- Card 2: Preview -->
-        <section class="panel-card">
-          <h2>Preview</h2>
-
-          <div class="preview-box">
-            <strong>
-              {{ selectedCourse?.code || 'COURSE' }} · {{ dayNamesText || 'Mon' }}
-            </strong>
-            <span>{{ form.start_time }}–{{ form.end_time }}</span>
-            <span>
-              Room {{ selectedClassroom?.room_number || 'TBA' }},
-              {{ selectedInstructor?.name || 'TBA' }}
-            </span>
-          </div>
-
-          <label class="checkbox-line mt-14">
-            <input v-model="form.email_students" type="checkbox" />
-            <span>Email students when saved</span>
-          </label>
-        </section>
+        </form>
       </aside>
     </div>
   </div>
 </template>
 
 <style scoped>
-.back-link {
-  display: inline-block;
-  margin-bottom: 10px;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: #9e3321;
-  text-decoration: underline;
-}
-.page-header {
-  margin-bottom: 18px;
-}
-.page-header h1 {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 700;
-  color: #2b1a17;
-}
-.page-header p {
-  margin: 6px 0 0;
-  font-size: 13.5px;
-  color: #6e5e59;
-}
-.feedback {
-  margin: 0 0 14px;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: #1f8a4d;
-}
-.feedback.error {
-  color: #b2261f;
-}
-.workspace-grid {
-  display: grid;
-  grid-template-columns: 2.15fr 1fr;
-  gap: 20px;
-  align-items: start;
-}
-.left-stack,
-.right-stack {
+.schedules-admin {
   display: flex;
   flex-direction: column;
   gap: 18px;
 }
-.panel-card {
-  background: #ffffff;
-  border: 1px solid #e3d9d4;
-  border-radius: 16px;
-  padding: 22px;
+
+.hero-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #9e6b24;
+  background: #fbf3df;
+  padding: 5px 11px;
+  border-radius: 999px;
+  margin-bottom: 6px;
 }
-.panel-card h2 {
-  margin: 0 0 16px;
-  font-size: 18px;
-  font-weight: 700;
+
+.hero-copy h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
   color: #2b1a17;
 }
-.grid-2 {
+
+.hero-copy p {
+  margin: 5px 0 0;
+  font-size: 13.5px;
+  color: #6e5e59;
+}
+
+/* KPI Strip */
+.stats-strip {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
 }
-.mt-14 {
-  margin-top: 14px;
-}
-.field {
+
+.stat-tile {
+  background: #ffffff;
+  border: 1px solid #e6ddd7;
+  border-top: 3px solid #cbbcb4;
+  border-radius: 14px;
+  padding: 15px 17px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 3px;
+  box-shadow: 0 3px 12px rgba(43, 26, 23, 0.03);
 }
-.field label {
-  font-size: 13px;
-  font-weight: 600;
+
+.stat-tile.accent-green {
+  border-top-color: #16a34a;
+}
+.stat-tile.accent-gold {
+  border-top-color: #d97706;
+}
+.stat-tile.accent-maroon {
+  border-top-color: #7b1e22;
+}
+
+.stat-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #7c6a63;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.stat-value {
+  font-size: 24px;
+  font-weight: 800;
   color: #2b1a17;
 }
-.field input,
-.field select {
-  height: 44px;
+.stat-foot {
+  font-size: 12px;
+  color: #94847d;
+}
+
+/* Alert */
+.alert-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 600;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #166534;
+}
+.alert-banner.error {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+.alert-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+/* Pill Tab Bar */
+.tab-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  background: #ffffff;
+  border: 1px solid #e6ddd7;
+  border-radius: 14px;
+  padding: 6px;
+}
+
+.tab-pill {
+  height: 40px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: #5c4b45;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.tab-pill:hover {
+  background: #f7f3ef;
+}
+
+.tab-pill.active {
+  background: linear-gradient(135deg, #7b1e22 0%, #5c1317 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 10px rgba(107, 29, 29, 0.22);
+}
+
+/* Workspace */
+.workspace-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.panel-card {
+  background: #ffffff;
+  border: 1px solid #e6ddd7;
+  border-radius: 16px;
+  box-shadow: 0 6px 20px rgba(43, 26, 23, 0.04);
+}
+
+.list-card {
+  padding: 20px 22px;
+}
+
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.card-head h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: #2b1a17;
+}
+.card-sub {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: #82726b;
+}
+
+.count-badge {
+  background: #fbf3df;
+  border: 1px solid #edd9b0;
+  color: #9e6b24;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* Filters */
+.filters-row {
+  display: grid;
+  grid-template-columns: 1.7fr 0.9fr 0.9fr;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.search-box.no-mb {
+  margin-bottom: 0;
+}
+.search-ic {
+  position: absolute;
+  left: 13px;
+  color: #9a8a82;
+  pointer-events: none;
+}
+
+.search-box input,
+.filters-row select {
+  width: 100%;
+  height: 42px;
   padding: 0 12px;
   background: #faf7f5;
-  border: 1px solid #d8cdc6;
+  border: 1px solid #dcd1ca;
   border-radius: 10px;
   font-size: 13.5px;
   color: #2b1a17;
   outline: none;
 }
-.field input:focus,
-.field select:focus {
-  border-color: #9e3321;
-  background: #ffffff;
+.search-box input {
+  padding-left: 38px;
 }
-.days-row,
-.mode-row {
+
+/* Table */
+.table-wrap {
+  border: 1px solid #eee5df;
+  border-radius: 12px;
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+thead th {
+  background: #f2c47d;
+  color: #2b1a17;
+  text-align: left;
+  font-weight: 700;
+  padding: 12px 14px;
+  white-space: nowrap;
+}
+
+tbody td {
+  padding: 13px 14px;
+  border-bottom: 1px solid #f1e9e4;
+  vertical-align: middle;
+}
+tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.course-cell {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.day-pill,
-.mode-pill {
-  display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 40px;
-  padding: 0 14px;
-  background: #ffffff;
-  border: 1px solid #d8cdc6;
-  border-radius: 10px;
-  font-size: 13px;
+  flex-wrap: wrap;
+}
+
+.code-chip {
+  font-weight: 800;
+  font-size: 12px;
+  color: #8b2619;
+  background: #fbeee9;
+  padding: 3px 9px;
+  border-radius: 7px;
+}
+
+.primary-txt {
+  font-weight: 700;
+  color: #1f1a17;
+}
+
+.room-pill {
+  display: inline-block;
+  font-size: 12px;
   font-weight: 600;
-  color: #2b1a17;
-  cursor: pointer;
+  color: #4a3a36;
+  background: #f5f1ee;
+  padding: 3px 10px;
+  border-radius: 999px;
 }
-.day-pill.active,
-.mode-pill.active {
-  background: #f6e4de;
-  border-color: #9e3321;
-  color: #7a2414;
+
+.time-pill {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  color: #9e6b24;
+  background: #fbf3df;
+  padding: 4px 10px;
+  border-radius: 8px;
+  white-space: nowrap;
 }
-.box {
-  width: 16px;
-  height: 16px;
-  border: 1px solid #ccbfb8;
-  border-radius: 4px;
+
+.actions-cell {
+  white-space: nowrap;
+}
+
+.btn-sm {
   background: #ffffff;
+  border: 1px solid #d2c6bf;
+  border-radius: 8px;
+  padding: 6px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  margin-right: 6px;
+}
+.btn-sm:last-child {
+  margin-right: 0;
+}
+.btn-sm.edit {
+  color: #2b1a17;
+}
+.btn-sm.edit:hover {
+  background: #f5f0ec;
+}
+.btn-sm.delete {
+  color: #b91c1c;
+  border-color: #fca5a5;
+}
+.btn-sm.delete:hover {
+  background: #fef2f2;
+}
+
+.empty-row {
+  text-align: center;
+  padding: 30px 14px;
+  color: #82726b;
+}
+
+/* Right Form Card */
+.form-card {
+  overflow: hidden;
+  position: sticky;
+  top: 86px;
+}
+
+.form-banner {
+  background: linear-gradient(135deg, #963424 0%, #6b1d1d 100%);
+  color: #ffffff;
+  padding: 16px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.form-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.form-badge-ic {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.18);
+  font-size: 18px;
+  font-weight: 800;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
-  color: #9e3321;
 }
-.search-wrap {
-  position: relative;
+
+.form-banner h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
 }
-.search-dropdown {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  background: #ffffff;
-  border: 1px solid #d8cdc6;
-  border-radius: 10px;
-  margin-top: 4px;
-  z-index: 20;
-  overflow: hidden;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
-}
-.search-item {
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  padding: 10px 12px;
-  background: #ffffff;
-  border: none;
-  border-bottom: 1px solid #eee5df;
-  font-size: 13px;
-  cursor: pointer;
-}
-.search-item:hover {
-  background: #faf7f5;
-}
-.chips-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 12px;
-}
-.student-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 13px;
-  color: #5c504b;
-}
-.btn-remove {
-  background: #f5a6a4;
-  color: #7c1c18;
-  border: 1px solid #e28d8b;
-  border-radius: 8px;
-  padding: 5px 12px;
+.form-banner p {
+  margin: 2px 0 0;
   font-size: 12px;
-  font-weight: 600;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.cancel-link {
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 11px;
+  border-radius: 8px;
   cursor: pointer;
 }
-.bottom-actions {
+
+.side-form {
+  padding: 20px;
   display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 14px;
 }
-.btn-rust {
-  background: #9e3321;
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #4a3a36;
+}
+
+.field input,
+.field select {
+  height: 42px;
+  padding: 0 12px;
+  background: #faf7f5;
+  border: 1px solid #dcd1ca;
+  border-radius: 10px;
+  font-size: 13.5px;
+  color: #2b1a17;
+  outline: none;
+}
+
+.field input:focus,
+.field select:focus {
+  border-color: #7b1e22;
+  background: #ffffff;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.btn-submit {
+  margin-top: 6px;
+  height: 44px;
+  width: 100%;
+  background: linear-gradient(135deg, #7b1e22 0%, #5c1317 100%);
   color: #ffffff;
   border: none;
   border-radius: 10px;
-  padding: 11px 20px;
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 700;
   cursor: pointer;
+  box-shadow: 0 6px 16px rgba(107, 29, 29, 0.22);
 }
-.btn-rust:hover:not(:disabled) {
-  background: #7a2414;
-}
-.btn-rust:disabled,
-.btn-outline:disabled {
-  opacity: 0.6;
+
+.btn-submit:disabled {
+  opacity: 0.65;
   cursor: not-allowed;
 }
-.btn-outline {
-  background: #ffffff;
-  color: #2b1a17;
-  border: 1px solid #ccbfb8;
-  border-radius: 10px;
-  padding: 10px 18px;
-  font-size: 13.5px;
-  font-weight: 600;
-  text-decoration: none;
-  cursor: pointer;
+
+@media (max-width: 1100px) {
+  .stats-strip {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .workspace-grid {
+    grid-template-columns: 1fr;
+  }
+  .form-card {
+    position: static;
+  }
 }
-.check-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 11px 0;
-  border-bottom: 1px solid #eee5df;
-  font-size: 13.5px;
-  color: #5c504b;
-}
-.check-row strong.ok {
-  color: #1f8a4d;
-}
-.check-row strong.bad {
-  color: #b2261f;
-}
-.clash-note {
-  margin: 10px 0 0;
-  font-size: 12.5px;
-  color: #6e5e59;
-  line-height: 1.45;
-}
-.checkbox-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: #4a3a36;
-  cursor: pointer;
-}
-.checkbox-line input {
-  width: 16px;
-  height: 16px;
-  accent-color: #9e3321;
-}
-.preview-box {
-  background: #dff0f5;
-  border-left: 3.5px solid #9e3321;
-  border-radius: 8px;
-  padding: 12px 14px;
-}
-.preview-box strong {
-  display: block;
-  font-size: 13.5px;
-  color: #2b1a17;
-}
-.preview-box span {
-  display: block;
-  font-size: 12.5px;
-  color: #5c504b;
-  margin-top: 2px;
-}
-@media (max-width: 1024px) {
-  .workspace-grid,
+
+@media (max-width: 640px) {
+  .stats-strip,
+  .tab-bar,
+  .filters-row,
   .grid-2 {
     grid-template-columns: 1fr;
   }
