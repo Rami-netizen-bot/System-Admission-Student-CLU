@@ -1,4 +1,3 @@
-```vue
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from "vue";
 import api from "../../services/api";
@@ -16,7 +15,7 @@ const classrooms = ref<any[]>([]);
 const schedules = ref<any[]>([]);
 
 const search = ref("");
-const filterDay = ref("");
+const filterDay = ref<number | string>("");
 const filterRoom = ref("");
 
 const saving = ref(false);
@@ -44,34 +43,49 @@ const scheduleForm = reactive({
   course_id: "" as number | string,
   instructor_id: "" as number | string,
   classroom_id: "" as number | string,
-  day_of_week: "Monday",
+  day_of_week: 1 as number,
   start_time: "08:00",
   end_time: "10:00",
 });
 
 const dayOptions = [
-  { value: "Monday", labelKey: "schedules.days.mon" },
-  { value: "Tuesday", labelKey: "schedules.days.tue" },
-  { value: "Wednesday", labelKey: "schedules.days.wed" },
-  { value: "Thursday", labelKey: "schedules.days.thu" },
-  { value: "Friday", labelKey: "schedules.days.fri" },
-  { value: "Saturday", labelKey: "schedules.days.sat" },
-  { value: "Sunday", labelKey: "schedules.days.sun" },
+  { value: 1, labelKey: "schedules.days.mon" },
+  { value: 2, labelKey: "schedules.days.tue" },
+  { value: 3, labelKey: "schedules.days.wed" },
+  { value: 4, labelKey: "schedules.days.thu" },
+  { value: 5, labelKey: "schedules.days.fri" },
+  { value: 6, labelKey: "schedules.days.sat" },
+  { value: 7, labelKey: "schedules.days.sun" },
 ];
 
-const dayMap: Record<string, string> = {
-  "1": "Monday",
-  "2": "Tuesday",
-  "3": "Wednesday",
-  "4": "Thursday",
-  "5": "Friday",
-  "6": "Saturday",
-  "7": "Sunday",
+const dayNumToName: Record<number, string> = {
+  1: "Monday",
+  2: "Tuesday",
+  3: "Wednesday",
+  4: "Thursday",
+  5: "Friday",
+  6: "Saturday",
+  7: "Sunday",
+};
+
+const dayNameToNum: Record<string, number> = {
+  monday: 1,
+  tuesday: 2,
+  wednesday: 3,
+  thursday: 4,
+  friday: 5,
+  saturday: 6,
+  sunday: 7,
+};
+
+const toDayNumber = (day: unknown): number => {
+  const num = Number(day);
+  if (num >= 1 && num <= 7) return num;
+  return dayNameToNum[String(day ?? "").toLowerCase()] || 1;
 };
 
 const normalizeDay = (day: unknown): string => {
-  const s = String(day ?? "");
-  return dayMap[s] || s || "Monday";
+  return dayNumToName[toDayNumber(day)] || "Monday";
 };
 
 const formatTimeInput = (timeStr?: string) => {
@@ -87,6 +101,19 @@ const formatTime12h = (timeStr?: string) => {
   const period = h >= 12 ? "PM" : "AM";
   const h12 = h % 12 || 12;
   return `${String(h12).padStart(2, "0")}:${mStr} ${period}`;
+};
+
+const extractValidationMessage = (err: any, fallback: string): string => {
+  const errors = err?.response?.data?.errors;
+  if (errors && typeof errors === "object") {
+    const messages = Object.values(errors).flat().filter(Boolean);
+    if (messages.length) return String(messages[0]);
+  }
+  return (
+    err?.response?.data?.error ||
+    err?.response?.data?.message ||
+    fallback
+  );
 };
 
 const loadAll = async () => {
@@ -105,15 +132,17 @@ const loadAll = async () => {
     schedules.value = schedRes.data?.data || schedRes.data || [];
   } catch (err: any) {
     isError.value = true;
-    feedback.value =
-      err.response?.data?.message || t("schedules.messages.loadError");
+    feedback.value = extractValidationMessage(
+      err,
+      t("schedules.messages.loadError")
+    );
   }
 };
 
 const stats = computed(() => {
   const totalCapacity = classrooms.value.reduce(
     (sum, r) => sum + Number(r.capacity ?? 0),
-    0,
+    0
   );
   return {
     instructors: instructors.value.length,
@@ -130,7 +159,7 @@ const filteredInstructors = computed(() => {
     (i) =>
       (i.name || "").toLowerCase().includes(q) ||
       (i.phone || "").toLowerCase().includes(q) ||
-      (i.department?.name || "").toLowerCase().includes(q),
+      (i.department?.name || "").toLowerCase().includes(q)
   );
 });
 
@@ -140,7 +169,7 @@ const filteredClassrooms = computed(() => {
   return classrooms.value.filter(
     (r) =>
       (r.building || "").toLowerCase().includes(q) ||
-      (r.room_number || "").toLowerCase().includes(q),
+      (r.room_number || "").toLowerCase().includes(q)
   );
 });
 
@@ -152,7 +181,7 @@ const filteredSchedules = computed(() => {
     const instText = (s.instructor?.name || "").toLowerCase();
     const matchText = !q || courseText.includes(q) || instText.includes(q);
     const matchDay =
-      !filterDay.value || normalizeDay(s.day_of_week) === filterDay.value;
+      !filterDay.value || toDayNumber(s.day_of_week) === Number(filterDay.value);
     const matchRoom =
       !filterRoom.value ||
       String(s.classroom_id || s.classroom?.id || "") ===
@@ -215,8 +244,10 @@ const submitInstructor = async () => {
     await loadAll();
   } catch (err: any) {
     isError.value = true;
-    feedback.value =
-      err.response?.data?.message || t("schedules.messages.saveError");
+    feedback.value = extractValidationMessage(
+      err,
+      t("schedules.messages.saveError")
+    );
   } finally {
     saving.value = false;
   }
@@ -233,8 +264,10 @@ const deleteInstructor = async (inst: any) => {
     await loadAll();
   } catch (err: any) {
     isError.value = true;
-    feedback.value =
-      err.response?.data?.message || t("schedules.messages.deleteError");
+    feedback.value = extractValidationMessage(
+      err,
+      t("schedules.messages.deleteError")
+    );
   } finally {
     busyId.value = null;
   }
@@ -285,8 +318,10 @@ const submitClassroom = async () => {
     await loadAll();
   } catch (err: any) {
     isError.value = true;
-    feedback.value =
-      err.response?.data?.message || t("schedules.messages.saveError");
+    feedback.value = extractValidationMessage(
+      err,
+      t("schedules.messages.saveError")
+    );
   } finally {
     saving.value = false;
   }
@@ -305,8 +340,10 @@ const deleteClassroom = async (room: any) => {
     await loadAll();
   } catch (err: any) {
     isError.value = true;
-    feedback.value =
-      err.response?.data?.message || t("schedules.messages.deleteError");
+    feedback.value = extractValidationMessage(
+      err,
+      t("schedules.messages.deleteError")
+    );
   } finally {
     busyId.value = null;
   }
@@ -318,7 +355,7 @@ const resetScheduleForm = () => {
   scheduleForm.course_id = "";
   scheduleForm.instructor_id = "";
   scheduleForm.classroom_id = "";
-  scheduleForm.day_of_week = "Monday";
+  scheduleForm.day_of_week = 1;
   scheduleForm.start_time = "08:00";
   scheduleForm.end_time = "10:00";
 };
@@ -328,7 +365,7 @@ const startEditSchedule = (s: any) => {
   scheduleForm.course_id = s.course_id || "";
   scheduleForm.instructor_id = s.instructor_id || "";
   scheduleForm.classroom_id = s.classroom_id || "";
-  scheduleForm.day_of_week = normalizeDay(s.day_of_week);
+  scheduleForm.day_of_week = toDayNumber(s.day_of_week);
   scheduleForm.start_time = formatTimeInput(s.start_time) || "08:00";
   scheduleForm.end_time = formatTimeInput(s.end_time) || "10:00";
   feedback.value = t("schedules.messages.editing", {
@@ -347,15 +384,20 @@ const submitSchedule = async () => {
   feedback.value = "";
   isError.value = false;
 
+  const selectedCourse = courses.value.find(
+    (c) => Number(c.id) === Number(scheduleForm.course_id)
+  );
+
   const payload = {
     course_id: Number(scheduleForm.course_id),
+    subject_name: selectedCourse?.title || undefined,
     instructor_id: scheduleForm.instructor_id
       ? Number(scheduleForm.instructor_id)
       : null,
     classroom_id: Number(scheduleForm.classroom_id),
-    day_of_week: scheduleForm.day_of_week,
-    start_time: scheduleForm.start_time,
-    end_time: scheduleForm.end_time,
+    day_of_week: toDayNumber(scheduleForm.day_of_week),
+    start_time: formatTimeInput(scheduleForm.start_time),
+    end_time: formatTimeInput(scheduleForm.end_time),
   };
 
   try {
@@ -370,8 +412,10 @@ const submitSchedule = async () => {
     await loadAll();
   } catch (err: any) {
     isError.value = true;
-    feedback.value =
-      err.response?.data?.message || t("schedules.messages.saveError");
+    feedback.value = extractValidationMessage(
+      err,
+      t("schedules.messages.saveError")
+    );
   } finally {
     saving.value = false;
   }
@@ -388,8 +432,10 @@ const deleteSchedule = async (s: any) => {
     await loadAll();
   } catch (err: any) {
     isError.value = true;
-    feedback.value =
-      err.response?.data?.message || t("schedules.messages.deleteError");
+    feedback.value = extractValidationMessage(
+      err,
+      t("schedules.messages.deleteError")
+    );
   } finally {
     busyId.value = null;
   }

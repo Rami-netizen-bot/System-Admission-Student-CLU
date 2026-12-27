@@ -94,7 +94,9 @@ const normalizeDay = (val?: number | string): DayKey => {
     };
     return map[num] || "Mon";
   }
-  const s = String(val || "Mon").slice(0, 3).toLowerCase();
+  const s = String(val || "Mon")
+    .slice(0, 3)
+    .toLowerCase();
   if (s === "tue") return "Tue";
   if (s === "wed") return "Wed";
   if (s === "thu") return "Thu";
@@ -129,7 +131,8 @@ const loadSchedules = async () => {
           end: String(raw.end_time || "10:00").slice(0, 5),
           code: raw.course?.code || "",
           title: raw.subject_name || raw.course?.title || "Scheduled Class",
-          instructor: inst?.name || (lang.value === "EN" ? "TBA" : "មិនទាន់កំណត់"),
+          instructor:
+            inst?.name || (lang.value === "EN" ? "TBA" : "មិនទាន់កំណត់"),
           instructorPhone: inst?.phone || "",
           instructorProgram: inst?.program?.name || "",
           building: raw.classroom?.building || "—",
@@ -171,7 +174,7 @@ const totalStudyHours = computed(() => {
 const visibleDays = computed(() =>
   selectedDay.value === "All"
     ? days
-    : days.filter((d) => d.key === selectedDay.value)
+    : days.filter((d) => d.key === selectedDay.value),
 );
 
 const sessionsByDay = (day: DayKey) =>
@@ -181,13 +184,15 @@ const sessionsByDay = (day: DayKey) =>
 
 const filteredList = computed(() =>
   schedules.value.filter(
-    (s) => selectedDay.value === "All" || s.day === selectedDay.value
-  )
+    (s) => selectedDay.value === "All" || s.day === selectedDay.value,
+  ),
 );
 
 const campusBuildings = computed(() => {
   const unique = Array.from(
-    new Set(schedules.value.map((s) => s.building).filter((b) => b && b !== "—"))
+    new Set(
+      schedules.value.map((s) => s.building).filter((b) => b && b !== "—"),
+    ),
   );
   if (unique.length > 0) {
     return unique.map((name) => ({ name, labelEn: name, labelKm: name }));
@@ -222,7 +227,11 @@ onMounted(loadSchedules);
           </span>
         </div>
         <h1 class="hero-title">
-          {{ lang === "EN" ? "My Schedule & Campus Map" : "កាលវិភាគសិក្សា និងទីតាំងបន្ទប់រៀន" }}
+          {{
+            lang === "EN"
+              ? "My Schedule & Campus Map"
+              : "កាលវិភាគសិក្សា និងទីតាំងបន្ទប់រៀន"
+          }}
         </h1>
         <p class="hero-sub">
           {{
@@ -258,7 +267,9 @@ onMounted(loadSchedules);
           class="btn-maroon"
           @click="router.push('/student/courses')"
         >
-          <span>{{ lang === "EN" ? "Browse Courses" : "រកមុខវិជ្ជាបន្ថែម" }}</span>
+          <span>{{
+            lang === "EN" ? "Browse Courses" : "រកមុខវិជ្ជាបន្ថែម"
+          }}</span>
           <span aria-hidden="true">→</span>
         </button>
       </div>
@@ -294,11 +305,19 @@ onMounted(loadSchedules);
 
       <div class="summary-card">
         <span class="summary-label">
-          {{ lang === "EN" ? "STUDY HOURS / WEEK" : "ចំនួនម៉ោងសិក្សា / សប្តាហ៍" }}
+          {{
+            lang === "EN" ? "STUDY HOURS / WEEK" : "ចំនួនម៉ោងសិក្សា / សប្តាហ៍"
+          }}
         </span>
-        <strong class="summary-val">{{ totalStudyHours }} {{ lang === "EN" ? "hrs" : "ម៉ោង" }}</strong>
+        <strong class="summary-val"
+          >{{ totalStudyHours }} {{ lang === "EN" ? "hrs" : "ម៉ោង" }}</strong
+        >
         <span class="summary-sub">
-          {{ lang === "EN" ? "Synced from Admin schedule" : "ទិន្នន័យផ្ទាល់ពីប្រព័ន្ធអ្នកគ្រប់គ្រង" }}
+          {{
+            lang === "EN"
+              ? "Synced from Admin schedule"
+              : "ទិន្នន័យផ្ទាល់ពីប្រព័ន្ធអ្នកគ្រប់គ្រង"
+          }}
         </span>
       </div>
 
@@ -307,7 +326,11 @@ onMounted(loadSchedules);
           {{ lang === "EN" ? "NEXT UPCOMING CLASS" : "ម៉ោងសិក្សាបន្ទាប់" }}
         </span>
         <strong class="summary-val">
-          {{ schedules[0] ? `${schedules[0].code || schedules[0].title} · ${schedules[0].start}` : "—" }}
+          {{
+            schedules[0]
+              ? `${schedules[0].code || schedules[0].title} · ${schedules[0].start}`
+              : "—"
+          }}
         </strong>
         <span class="summary-sub">
           {{
@@ -368,16 +391,25 @@ onMounted(loadSchedules);
               :key="item.id"
               type="button"
               class="session-card"
-              :class="[item.tone, { selected: selectedSession?.id === item.id }]"
+              :class="[
+                item.tone,
+                { selected: selectedSession?.id === item.id },
+              ]"
               @click="selectedSession = item"
             >
               <div class="session-time">{{ item.start }} – {{ item.end }}</div>
               <div v-if="item.code" class="session-code">{{ item.code }}</div>
               <div class="session-title">{{ item.title }}</div>
-              <div class="session-room">🎓 {{ degreeLabel(item.degree_level) }}</div>
-              <div class="session-room">📚 {{ programLabel(item.instructorProgram) }}</div>
+              <div class="session-room">
+                🎓 {{ degreeLabel(item.degree_level) }}
+              </div>
+              <div class="session-room">
+                📚 {{ programLabel(item.instructorProgram) }}
+              </div>
               <div class="session-room">👤 {{ item.instructor }}</div>
-              <div class="session-room">📞 {{ item.instructorPhone || "—" }}</div>
+              <div class="session-room">
+                📞 {{ item.instructorPhone || "—" }}
+              </div>
               <div class="session-room">
                 📍 {{ item.building }} {{ item.room }}
                 <span v-if="item.roomCapacity"> ({{ item.roomCapacity }})</span>
@@ -405,15 +437,21 @@ onMounted(loadSchedules);
             </div>
             <div class="list-main">
               <div class="list-top">
-                <span v-if="item.code" class="code-pill" :class="item.tone">{{ item.code }}</span>
-                <span class="type-pill">{{ degreeLabel(item.degree_level) }}</span>
+                <span v-if="item.code" class="code-pill" :class="item.tone">{{
+                  item.code
+                }}</span>
+                <span class="type-pill">{{
+                  degreeLabel(item.degree_level)
+                }}</span>
               </div>
               <div class="list-title">{{ item.title }}</div>
               <div class="list-meta">
-                📚 {{ programLabel(item.instructorProgram) }} · 👤 {{ item.instructor }}
+                📚 {{ programLabel(item.instructorProgram) }} · 👤
+                {{ item.instructor }}
               </div>
               <div class="list-meta">
-                📞 {{ item.instructorPhone || "—" }} · 📍 {{ item.building }}, {{ item.room }}
+                📞 {{ item.instructorPhone || "—" }} · 📍 {{ item.building }},
+                {{ item.room }}
               </div>
             </div>
           </button>
@@ -423,7 +461,11 @@ onMounted(loadSchedules);
       <!-- Right: Campus Map & Selected Room Details -->
       <aside class="panel-card map-panel">
         <div class="map-head">
-          <h2>{{ lang === "EN" ? "Campus Room Locator" : "ទីតាំងអគារ និងបន្ទប់រៀន" }}</h2>
+          <h2>
+            {{
+              lang === "EN" ? "Campus Room Locator" : "ទីតាំងអគារ និងបន្ទប់រៀន"
+            }}
+          </h2>
           <span class="campus-tag">
             {{ lang === "EN" ? "Phnom Penh Campus" : "សាខាភ្នំពេញ" }}
           </span>
@@ -431,9 +473,15 @@ onMounted(loadSchedules);
 
         <div v-if="selectedSession" class="selected-box">
           <div class="selected-top">
-            <span v-if="selectedSession.code" class="code-pill" :class="selectedSession.tone">{{ selectedSession.code }}</span>
+            <span
+              v-if="selectedSession.code"
+              class="code-pill"
+              :class="selectedSession.tone"
+              >{{ selectedSession.code }}</span
+            >
             <span class="selected-time">
-              {{ dayLabel(selectedSession.day) }} · {{ selectedSession.start }} – {{ selectedSession.end }}
+              {{ dayLabel(selectedSession.day) }} ·
+              {{ selectedSession.start }} – {{ selectedSession.end }}
             </span>
           </div>
           <h3>{{ selectedSession.title }}</h3>
@@ -441,14 +489,20 @@ onMounted(loadSchedules);
             <div>🎓 {{ degreeLabel(selectedSession.degree_level) }}</div>
             <div>
               👤 {{ selectedSession.instructor }}
-              <span v-if="selectedSession.instructorProgram"> · {{ programLabel(selectedSession.instructorProgram) }}</span>
+              <span v-if="selectedSession.instructorProgram">
+                · {{ programLabel(selectedSession.instructorProgram) }}</span
+              >
             </div>
             <div v-if="selectedSession.instructorPhone">
               📞 {{ selectedSession.instructorPhone }}
             </div>
             <div>
-              🏢 {{ selectedSession.building }} · <strong>{{ selectedSession.room }}</strong>
-              <span v-if="selectedSession.roomCapacity"> ({{ selectedSession.roomCapacity }} {{ lang === "EN" ? "seats" : "កៅអី" }})</span>
+              🏢 {{ selectedSession.building }} ·
+              <strong>{{ selectedSession.room }}</strong>
+              <span v-if="selectedSession.roomCapacity">
+                ({{ selectedSession.roomCapacity }}
+                {{ lang === "EN" ? "seats" : "កៅអី" }})</span
+              >
             </div>
           </div>
         </div>
@@ -462,8 +516,12 @@ onMounted(loadSchedules);
               class="building-block"
               :class="{ active: selectedSession?.building === b.name }"
             >
-              <span class="pin" v-if="selectedSession?.building === b.name">📍</span>
-              <span class="b-name">{{ lang === "EN" ? b.labelEn : b.labelKm }}</span>
+              <span class="pin" v-if="selectedSession?.building === b.name"
+                >📍</span
+              >
+              <span class="b-name">{{
+                lang === "EN" ? b.labelEn : b.labelKm
+              }}</span>
             </div>
           </div>
           <div class="map-legend">
@@ -738,7 +796,9 @@ onMounted(loadSchedules);
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  transition: transform 0.12s, box-shadow 0.12s;
+  transition:
+    transform 0.12s,
+    box-shadow 0.12s;
 }
 
 .session-card:hover {

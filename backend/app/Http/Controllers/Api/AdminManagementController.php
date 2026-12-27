@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AddDropPeriod;
 use App\Models\Admin;
 use App\Models\Classroom;
+use App\Models\Course;
 use App\Models\CourseSchedule;
 use App\Models\Department;
 use App\Models\Instructor;
@@ -317,13 +318,15 @@ class AdminManagementController extends Controller
         }
 
         // 3. ការពារការជាន់ម៉ោងមុខវិជ្ជាដូចគ្នា (Subject Conflict Check)
-        if (!empty($data['subject_name'])) {
-            $subjectConflict = $baseOverlap()
-                ->whereRaw('LOWER(subject_name) = ?', [mb_strtolower($data['subject_name'])])
-                ->where('degree_level', $data['degree_level'])
-                ->exists();
+        if (!empty($data['subject_name']) && Schema::hasColumn('course_schedules', 'subject_name')) {
+            $subjectQuery = $baseOverlap()
+                ->whereRaw('LOWER(subject_name) = ?', [mb_strtolower($data['subject_name'])]);
 
-            if ($subjectConflict) {
+            if (!empty($data['degree_level']) && Schema::hasColumn('course_schedules', 'degree_level')) {
+                $subjectQuery->where('degree_level', $data['degree_level']);
+            }
+
+            if ($subjectQuery->exists()) {
                 return 'មុខវិជ្ជានេះមានកាលវិភាគជាន់ម៉ោងគ្នារួចហើយ។';
             }
         }
@@ -331,9 +334,8 @@ class AdminManagementController extends Controller
         return null;
     }
 
-    public function storeSchedule(Request $request)
+    private function normalizeSchedulePayload(Request $request, ?CourseSchedule $existing = null): array
     {
-        $this->checkAdmin($request);
         $data = $request->validate([
             'course_id'     => 'nullable|exists:courses,id',
             'subject_name'  => 'required_without:course_id|nullable|string|max:150',
@@ -344,10 +346,35 @@ class AdminManagementController extends Controller
             'start_time'    => 'required',
             'end_time'      => 'required|after:start_time',
         ]);
+
+        if (!empty($data['course_id']) && empty($data['subject_name'])) {
+            $course = Course::find($data['course_id']);
+            if ($course) {
+                $data['subject_name'] = $course->title;
+            }
+        }
+
         if (isset($data['subject_name'])) {
             $data['subject_name'] = trim($data['subject_name']);
         }
-        $data['degree_level'] = $data['degree_level'] ?? 'bachelor';
+
+        $data['degree_level'] = $data['degree_level'] ?? $existing?->degree_level ?? 'bachelor';
+
+        // Strip columns that don't exist in `course_schedules` to prevent SQLSTATE[42S22]
+        if (!Schema::hasColumn('course_schedules', 'subject_name')) {
+            unset($data['subject_name']);
+        }
+        if (!Schema::hasColumn('course_schedules', 'degree_level')) {
+            unset($data['degree_level']);
+        }
+
+        return $data;
+    }
+
+    public function storeSchedule(Request $request)
+    {
+        $this->checkAdmin($request);
+        $data = $this->normalizeSchedulePayload($request);
 
         if ($conflictError = $this->findScheduleConflict($data)) {
             return response()->json(['error' => $conflictError], 409);
@@ -360,20 +387,7 @@ class AdminManagementController extends Controller
     {
         $this->checkAdmin($request);
         $schedule = CourseSchedule::findOrFail($id);
-        $data = $request->validate([
-            'course_id'     => 'nullable|exists:courses,id',
-            'subject_name'  => 'required_without:course_id|nullable|string|max:150',
-            'instructor_id' => 'nullable|exists:instructors,id',
-            'classroom_id'  => 'required|exists:classrooms,id',
-            'degree_level'  => 'nullable|in:bachelor,associate,master',
-            'day_of_week'   => 'required|integer|min:1|max:7',
-            'start_time'    => 'required',
-            'end_time'      => 'required|after:start_time',
-        ]);
-        if (isset($data['subject_name'])) {
-            $data['subject_name'] = trim($data['subject_name']);
-        }
-        $data['degree_level'] = $data['degree_level'] ?? $schedule->degree_level ?? 'bachelor';
+        $data = $this->normalizeSchedulePayload($request, $schedule);
 
         if ($conflictError = $this->findScheduleConflict($data, $id)) {
             return response()->json(['error' => $conflictError], 409);
@@ -475,6 +489,7 @@ class AdminManagementController extends Controller
 
         return response()->json(['data' => $students]);
     }
+
     // ---- 9. Users & Admins (Separated Tables: `admins` vs `users`) ----
     public function users(Request $request)
     {
@@ -677,7 +692,3 @@ class AdminManagementController extends Controller
         ], 201);
     }
 }
-
-
-
-
