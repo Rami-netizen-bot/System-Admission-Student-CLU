@@ -8,24 +8,23 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('courses', function (Blueprint $table) {
-            if (!Schema::hasColumn('courses', 'program_id')) {
+        if (!Schema::hasColumn('courses', 'program_id')) {
+            Schema::table('courses', function (Blueprint $table) {
                 $table->foreignId('program_id')
-                    ->nullable()
-                    ->after('department_id')
-                    ->constrained('programs')
-                    ->nullOnDelete();
-            }
-        });
+                      ->nullable()
+                      ->after('id')
+                      ->constrained('programs')
+                      ->nullOnDelete();
+            });
+        }
     }
 
     public function down(): void
     {
-        Schema::table('courses', function (Blueprint $table) {
-            if (Schema::hasColumn('courses', 'program_id')) {
-                $table->dropForeign(['program_id']);
-                $table->dropColumn('program_id');
-            }
-        });
+        if (Schema::hasColumn('courses', 'program_id')) {
+            Schema::table('courses', function (Blueprint $table) {
+                $table->dropConstrainedForeignId('program_id');
+            });
+        }
     }
 };
