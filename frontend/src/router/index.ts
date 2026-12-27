@@ -52,9 +52,9 @@ const routes: RouteRecordRaw[] = [
         component: () => import("../views/student/CourseDetailView.vue"),
       },
       {
-        path: "schedules",
-        name: "admin-schedules",
-        component: () => import("../views/admin/SchedulesView.vue"),
+        path: "schedule",
+        name: "StudentSchedule",
+        component: () => import("../views/student/ScheduleView.vue"),
       },
       {
         path: "application",
