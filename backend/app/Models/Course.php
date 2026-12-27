@@ -14,4 +14,8 @@ class Course extends Model
     public function semester() { return $this->belongsTo(Semester::class); }
     public function instructor() { return $this->belongsTo(Instructor::class); }
     public function schedules() { return $this->hasMany(CourseSchedule::class); }
+    public function enrollments()
+{
+    return $this->hasMany(Enrollment::class);
+}
 }

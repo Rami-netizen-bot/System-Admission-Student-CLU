@@ -3,9 +3,9 @@
 use App\Http\Controllers\Api\AdminManagementController;
 use App\Http\Controllers\Api\ApplicationController;
 use App\Http\Controllers\Api\CatalogController;
+use App\Http\Controllers\Api\EnrollmentController;
 use App\Http\Controllers\Api\UserController;
 use Illuminate\Support\Facades\Route;
-
 // ១. Authentication (Public)
 Route::post('/register', [UserController::class, 'register']);
 Route::post('/login', [UserController::class, 'login']);
@@ -23,6 +23,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [UserController::class, 'logout']);
     Route::get('/auth/me', [UserController::class, 'me']);
     Route::post('/auth/logout', [UserController::class, 'logout']);
+
+    // Enrollment
+    Route::get('/my-schedule', [EnrollmentController::class, 'mySchedule']);
+    Route::post('/enrollments', [EnrollmentController::class, 'enroll']);
+    Route::delete('/enrollments/{id}', [EnrollmentController::class, 'drop']);
+    Route::get('/students/{id}/enrollments', [EnrollmentController::class, 'studentEnrollments']);
 
     // ឆមាស និងមុខវិជ្ជា
     Route::get('/semesters', [CatalogController::class, 'semesters']);
@@ -88,4 +94,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/course-schedules/{id}', [AdminManagementController::class, 'destroySchedule']);
 
     Route::put('/site-settings', [AdminManagementController::class, 'saveSiteSettings']);
+
+    //Enrollment
+    
 });
