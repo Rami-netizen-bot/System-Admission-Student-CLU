@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { ref, provide } from 'vue';
-import Navbar from './Navbar.vue';
-import AdminSlidebar from './AdminSlidebar.vue';
+import { provide } from "vue";
+import Navbar from "./Navbar.vue";
+import AdminSlidebar from "./AdminSlidebar.vue";
+import { useAppLang } from "../i18n";
 
-const savedLang = localStorage.getItem('clu_lang');
-const lang = ref<'EN' | 'KM'>(savedLang === 'KM' ? 'KM' : 'EN');
-provide('lang', lang);
+const { lang } = useAppLang();
+provide("lang", lang);
 </script>
 
 <template>
@@ -27,7 +27,7 @@ provide('lang', lang);
   display: flex;
   flex-direction: column;
   background: #f5f2ed;
-  font-family: 'Kantumruy Pro', 'Inter', system-ui, sans-serif;
+  font-family: "Inter", "Kantumruy Pro", system-ui, sans-serif;
   color: #2b1a17;
 }
 .admin-body {

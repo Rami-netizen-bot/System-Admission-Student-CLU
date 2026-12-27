@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from "vue";
 import api from "../../services/api";
+import { useAppLang } from "../../i18n";
 import CourseCard, {
   type CourseItem,
 } from "../../components/Ui/CourseCard.vue";
+
+const { lang, t } = useAppLang();
 
 const courses = ref<any[]>([]);
 const programs = ref<any[]>([]);
@@ -28,8 +31,10 @@ const programTranslations: Record<string, string> = {
   "Law & Public Administration": "នីតិសាស្ត្រ និងរដ្ឋបាលសាធារណៈ",
 };
 
-const programLabel = (name?: string) =>
-  name ? programTranslations[name] || name : "—";
+const programLabel = (name?: string) => {
+  if (!name) return "—";
+  return lang.value === "KM" ? programTranslations[name] || name : name;
+};
 
 const form = reactive({
   code: "",
@@ -61,18 +66,20 @@ const previewCourse = computed<CourseItem>(() => {
   return {
     id: editingId.value || 0,
     code: form.code.trim().toUpperCase() || "NEW101",
-    title: form.title.trim() || "New Course Title",
-    department: prog ? programLabel(prog.name) : "General Studies",
-    instructor: editingCourse?.instructor?.name || "Faculty TBA",
+    title: form.title.trim() || t("courses.preview.defaultTitle"),
+    department: prog
+      ? programLabel(prog.name)
+      : t("courses.preview.defaultDepartment"),
+    instructor:
+      editingCourse?.instructor?.name || t("courses.preview.defaultInstructor"),
     credits: Number(form.credits) || 3,
     enrolled: Number(editingCourse?.enrolled_count ?? 0),
     capacity: Math.min(35, Number(form.capacity) || 35),
-    schedule: "Schedule TBA",
-    room: "Main Campus",
+    schedule: t("courses.preview.defaultSchedule"),
+    room: t("courses.preview.defaultRoom"),
     status: editingCourse?.status || "open",
     description:
-      editingCourse?.description ||
-      "Core academic course offered for the current semester at Chenla University.",
+      editingCourse?.description || t("courses.preview.defaultDescription"),
     fromApi: true,
   };
 });
@@ -95,22 +102,25 @@ const loadData = async () => {
   } catch (err: any) {
     isError.value = true;
     feedback.value =
-      err.response?.data?.message || "Unable to load courses from server.";
+      err.response?.data?.message || t("courses.messages.loadError");
   }
 };
 
-const getDisplayStatus = (course: any) => {
-  if (course.status === "closed") return "Closed";
+const getStatusKey = (course: any): "open" | "full" | "closed" => {
+  if (course.status === "closed") return "closed";
   const enrolled = Number(course.enrolled_count ?? 0);
   const cap = Number(course.capacity ?? 0);
-  if (course.status === "full" || (cap > 0 && enrolled >= cap)) return "Full";
-  return "Open";
+  if (course.status === "full" || (cap > 0 && enrolled >= cap)) return "full";
+  return "open";
 };
 
+const getStatusLabel = (course: any) =>
+  t(`courses.status.${getStatusKey(course)}`);
+
 const pillClass = (course: any) => {
-  const status = getDisplayStatus(course);
-  if (status === "Open") return "green";
-  if (status === "Full") return "red";
+  const status = getStatusKey(course);
+  if (status === "open") return "green";
+  if (status === "full") return "red";
   return "gray";
 };
 
@@ -122,7 +132,7 @@ const seatPercent = (course: any) => {
 
 const stats = computed(() => {
   const total = courses.value.length;
-  const open = courses.value.filter((c) => getDisplayStatus(c) === "Open").length;
+  const open = courses.value.filter((c) => getStatusKey(c) === "open").length;
   const closedOrFull = total - open;
   const totalCapacity = courses.value.reduce(
     (sum, c) => sum + Number(c.capacity ?? 0),
@@ -142,8 +152,7 @@ const filteredCourses = computed(() =>
       !selectedProgram.value ||
       String(c.program_id || "") === String(selectedProgram.value);
     const matchStatus =
-      !selectedStatus.value ||
-      getDisplayStatus(c).toLowerCase() === selectedStatus.value.toLowerCase();
+      !selectedStatus.value || getStatusKey(c) === selectedStatus.value;
     return matchText && matchProgram && matchStatus;
   }),
 );
@@ -165,7 +174,7 @@ const startEdit = (course: any) => {
   form.semester_id = course.semester_id;
   form.credits = Math.min(18, Number(course.credits || 3));
   form.capacity = Math.min(35, Number(course.capacity || 35));
-  feedback.value = `Editing ${course.code} — update fields and click Save.`;
+  feedback.value = t("courses.messages.editing", { code: course.code });
   isError.value = false;
 };
 
@@ -173,9 +182,14 @@ const submitCourse = async () => {
   clampCredits();
   clampStudents();
 
-  if (!form.code.trim() || !form.title.trim() || !form.program_id || !form.semester_id) {
+  if (
+    !form.code.trim() ||
+    !form.title.trim() ||
+    !form.program_id ||
+    !form.semester_id
+  ) {
     isError.value = true;
-    feedback.value = "សូមបំពេញ Code, Course name, ជំនាញ និង Semester ជាមុនសិន រួចចុច Save។";
+    feedback.value = t("courses.messages.validationRequired");
     return;
   }
 
@@ -200,13 +214,15 @@ const submitCourse = async () => {
   try {
     if (editingId.value) {
       await api.put(`/courses/${editingId.value}`, payload);
-      feedback.value = `Saved changes for ${payload.code}.`;
+      feedback.value = t("courses.messages.savedChanges", {
+        code: payload.code,
+      });
     } else {
       await api.post("/courses", {
         ...payload,
         status: "open",
       });
-      feedback.value = `Saved course ${payload.code} — now visible in Student Courses.`;
+      feedback.value = t("courses.messages.savedNew", { code: payload.code });
     }
     resetForm();
     await loadData();
@@ -218,7 +234,7 @@ const submitCourse = async () => {
       (firstErr as string) ||
       err.response?.data?.message ||
       err.response?.data?.error ||
-      "Could not save course.";
+      t("courses.messages.saveError");
   } finally {
     saving.value = false;
   }
@@ -243,20 +259,24 @@ const toggleCloseCourse = async (course: any) => {
     });
     feedback.value =
       nextStatus === "closed"
-        ? `Closed ${course.code}.`
-        : `Reopened ${course.code}.`;
+        ? t("courses.messages.closed", { code: course.code })
+        : t("courses.messages.reopened", { code: course.code });
     await loadData();
   } catch (err: any) {
     isError.value = true;
     feedback.value =
-      err.response?.data?.message || "Unable to update course status.";
+      err.response?.data?.message || t("courses.messages.statusError");
   } finally {
     busyId.value = null;
   }
 };
 
 const deleteCourse = async (course: any) => {
-  if (!confirm(`Delete course "${course.code} — ${course.title}"?`)) return;
+  const msg = t("courses.messages.confirmDelete", {
+    code: course.code,
+    title: course.title,
+  });
+  if (!confirm(msg)) return;
   busyId.value = course.id;
   feedback.value = "";
   isError.value = false;
@@ -264,14 +284,14 @@ const deleteCourse = async (course: any) => {
   try {
     await api.delete(`/courses/${course.id}`);
     if (editingId.value === course.id) resetForm();
-    feedback.value = `Deleted course ${course.code}.`;
+    feedback.value = t("courses.messages.deleted", { code: course.code });
     await loadData();
   } catch (err: any) {
     isError.value = true;
     feedback.value =
       err.response?.data?.message ||
       err.response?.data?.error ||
-      "Unable to delete course.";
+      t("courses.messages.deleteError");
   } finally {
     busyId.value = null;
   }
@@ -285,33 +305,35 @@ onMounted(loadData);
     <!-- Hero Header -->
     <header class="hero-header">
       <div class="hero-copy">
-        <span class="hero-kicker">ACADEMIC CATALOG · ២០២៦–២០២៧</span>
-        <h1>Course management</h1>
-        <p>Add, edit, and manage active courses, credits (max 18), and student capacity (max 35).</p>
+        <span class="hero-kicker">{{ $t("courses.eyebrow") }}</span>
+        <h1>{{ $t("courses.title") }}</h1>
+        <p>{{ $t("courses.subtitle") }}</p>
       </div>
     </header>
 
     <!-- KPI Summary Strip -->
     <section class="stats-strip">
       <div class="stat-tile">
-        <span class="stat-label">Total Courses</span>
+        <span class="stat-label">{{ $t("courses.stats.total") }}</span>
         <strong class="stat-value">{{ stats.total }}</strong>
-        <span class="stat-foot">Registered in catalog</span>
+        <span class="stat-foot">{{ $t("courses.stats.totalFoot") }}</span>
       </div>
       <div class="stat-tile accent-green">
-        <span class="stat-label">Open Courses</span>
+        <span class="stat-label">{{ $t("courses.stats.open") }}</span>
         <strong class="stat-value">{{ stats.open }}</strong>
-        <span class="stat-foot">Accepting students</span>
+        <span class="stat-foot">{{ $t("courses.stats.openFoot") }}</span>
       </div>
       <div class="stat-tile accent-gold">
-        <span class="stat-label">Full / Closed</span>
+        <span class="stat-label">{{ $t("courses.stats.closedOrFull") }}</span>
         <strong class="stat-value">{{ stats.closedOrFull }}</strong>
-        <span class="stat-foot">Paused or at capacity</span>
+        <span class="stat-foot">{{
+          $t("courses.stats.closedOrFullFoot")
+        }}</span>
       </div>
       <div class="stat-tile accent-maroon">
-        <span class="stat-label">Total Student Seats</span>
+        <span class="stat-label">{{ $t("courses.stats.totalSeats") }}</span>
         <strong class="stat-value">{{ stats.totalCapacity }}</strong>
-        <span class="stat-foot">Max 35 students / course</span>
+        <span class="stat-foot">{{ $t("courses.stats.totalSeatsFoot") }}</span>
       </div>
     </section>
 
@@ -327,33 +349,49 @@ onMounted(loadData);
       <section class="panel-card list-card">
         <div class="card-head">
           <div>
-            <h2>All courses</h2>
-            <p class="card-sub">Filter by keyword, major, or availability status.</p>
+            <h2>{{ $t("courses.list.title") }}</h2>
+            <p class="card-sub">{{ $t("courses.list.subtitle") }}</p>
           </div>
-          <span class="count-badge">{{ filteredCourses.length }} courses</span>
+          <span class="count-badge">
+            {{ $t("courses.list.count", { count: filteredCourses.length }) }}
+          </span>
         </div>
 
         <div class="filters-row">
           <div class="search-box">
-            <svg class="search-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              class="search-ic"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <circle cx="11" cy="11" r="7" />
               <line x1="21" y1="21" x2="16.65" y2="16.65" />
             </svg>
-            <input v-model="search" type="text" placeholder="Search course code or name..." />
+            <input
+              v-model="search"
+              type="text"
+              :placeholder="$t('courses.list.searchPlaceholder')"
+            />
           </div>
 
           <select v-model="selectedProgram">
-            <option value="">-- គ្រប់ជំនាញ --</option>
+            <option value="">{{ $t("courses.list.allMajors") }}</option>
             <option v-for="p in programs" :key="p.id" :value="p.id">
               {{ programLabel(p.name) }}
             </option>
           </select>
 
           <select v-model="selectedStatus">
-            <option value="">All statuses</option>
-            <option value="Open">Open</option>
-            <option value="Full">Full</option>
-            <option value="Closed">Closed</option>
+            <option value="">{{ $t("courses.list.allStatuses") }}</option>
+            <option value="open">{{ $t("courses.status.open") }}</option>
+            <option value="full">{{ $t("courses.status.full") }}</option>
+            <option value="closed">{{ $t("courses.status.closed") }}</option>
           </select>
         </div>
 
@@ -361,12 +399,12 @@ onMounted(loadData);
           <table>
             <thead>
               <tr>
-                <th>Code</th>
-                <th>Course</th>
-                <th>Department / ជំនាញ</th>
-                <th>Student</th>
-                <th>Status</th>
-                <th>Action</th>
+                <th>{{ $t("courses.table.code") }}</th>
+                <th>{{ $t("courses.table.course") }}</th>
+                <th>{{ $t("courses.table.department") }}</th>
+                <th>{{ $t("courses.table.student") }}</th>
+                <th>{{ $t("courses.table.status") }}</th>
+                <th>{{ $t("courses.table.action") }}</th>
               </tr>
             </thead>
             <tbody>
@@ -377,28 +415,38 @@ onMounted(loadData);
                 <td>
                   <div class="course-title">{{ course.title }}</div>
                   <div class="course-meta">
-                    {{ course.credits }} credits
-                    <span v-if="course.semester?.name"> · {{ course.semester.name }}</span>
+                    {{ course.credits }} {{ $t("courses.table.creditsUnit") }}
+                    <span v-if="course.semester?.name">
+                      · {{ course.semester.name }}
+                    </span>
                   </div>
                 </td>
                 <td>
                   <span class="dept-chip">
-                    {{ programLabel(course.program?.name || course.department?.name) }}
+                    {{
+                      programLabel(
+                        course.program?.name || course.department?.name,
+                      )
+                    }}
                   </span>
                 </td>
                 <td>
                   <div class="seat-cell">
                     <span class="seat-text">
-                      <strong>{{ course.enrolled_count ?? 0 }}</strong> / {{ course.capacity }}
+                      <strong>{{ course.enrolled_count ?? 0 }}</strong> /
+                      {{ course.capacity }}
                     </span>
                     <div class="seat-bar">
-                      <div class="seat-fill" :style="{ width: `${seatPercent(course)}%` }"></div>
+                      <div
+                        class="seat-fill"
+                        :style="{ width: `${seatPercent(course)}%` }"
+                      ></div>
                     </div>
                   </div>
                 </td>
                 <td>
                   <span class="pill" :class="pillClass(course)">
-                    {{ getDisplayStatus(course) }}
+                    {{ getStatusLabel(course) }}
                   </span>
                 </td>
                 <td class="actions-cell">
@@ -407,7 +455,7 @@ onMounted(loadData);
                     class="btn-sm gray"
                     @click="startEdit(course)"
                   >
-                    Edit
+                    {{ $t("courses.actions.edit") }}
                   </button>
                   <button
                     type="button"
@@ -416,7 +464,11 @@ onMounted(loadData);
                     :disabled="busyId === course.id"
                     @click="toggleCloseCourse(course)"
                   >
-                    {{ course.status === "closed" ? "Open" : "Close" }}
+                    {{
+                      course.status === "closed"
+                        ? $t("courses.actions.open")
+                        : $t("courses.actions.close")
+                    }}
                   </button>
                   <button
                     type="button"
@@ -424,7 +476,7 @@ onMounted(loadData);
                     :disabled="busyId === course.id"
                     @click="deleteCourse(course)"
                   >
-                    Delete
+                    {{ $t("courses.actions.delete") }}
                   </button>
                 </td>
               </tr>
@@ -432,8 +484,8 @@ onMounted(loadData);
                 <td colspan="6" class="empty-row">
                   <div class="empty-box">
                     <span class="empty-icon">📚</span>
-                    <strong>No courses found</strong>
-                    <span>Add your first course using the form on the right, then click Save.</span>
+                    <strong>{{ $t("courses.list.emptyTitle") }}</strong>
+                    <span>{{ $t("courses.list.emptySub") }}</span>
                   </div>
                 </td>
               </tr>
@@ -448,8 +500,20 @@ onMounted(loadData);
           <div class="form-banner-left">
             <span class="form-badge-ic">{{ editingId ? "✎" : "+" }}</span>
             <div>
-              <h2>{{ editingId ? "Edit course" : "Add course" }}</h2>
-              <p>{{ editingId ? "Update selected course details" : "Create a new semester course" }}</p>
+              <h2>
+                {{
+                  editingId
+                    ? $t("courses.form.editTitle")
+                    : $t("courses.form.addTitle")
+                }}
+              </h2>
+              <p>
+                {{
+                  editingId
+                    ? $t("courses.form.editSubtitle")
+                    : $t("courses.form.addSubtitle")
+                }}
+              </p>
             </div>
           </div>
           <button
@@ -458,38 +522,42 @@ onMounted(loadData);
             class="cancel-link"
             @click="resetForm"
           >
-            Cancel
+            {{ $t("courses.actions.cancel") }}
           </button>
         </div>
 
         <form @submit.prevent="submitCourse" class="course-form">
           <div class="field">
-            <label for="course-code">Code</label>
+            <label for="course-code">{{ $t("courses.form.code") }}</label>
             <input
               id="course-code"
               v-model="form.code"
               type="text"
-              placeholder="e.g. ACC002"
+              :placeholder="$t('courses.form.codePlaceholder')"
               required
             />
           </div>
 
           <div class="field">
-            <label for="course-name">Course name</label>
+            <label for="course-name">{{ $t("courses.form.name") }}</label>
             <input
               id="course-name"
               v-model="form.title"
               type="text"
-              placeholder="e.g. Computer Science"
+              :placeholder="$t('courses.form.namePlaceholder')"
               required
             />
           </div>
 
           <div class="grid-2">
             <div class="field">
-              <label for="course-dept">Department / ជំនាញ</label>
+              <label for="course-dept">{{
+                $t("courses.form.department")
+              }}</label>
               <select id="course-dept" v-model="form.program_id" required>
-                <option value="" disabled>-- ជ្រើសរើសជំនាញ --</option>
+                <option value="" disabled>
+                  {{ $t("courses.form.selectMajor") }}
+                </option>
                 <option v-for="p in programs" :key="p.id" :value="p.id">
                   {{ programLabel(p.name) }}
                 </option>
@@ -497,9 +565,11 @@ onMounted(loadData);
             </div>
 
             <div class="field">
-              <label for="course-sem">Semester</label>
+              <label for="course-sem">{{ $t("courses.form.semester") }}</label>
               <select id="course-sem" v-model="form.semester_id" required>
-                <option value="" disabled>Select</option>
+                <option value="" disabled>
+                  {{ $t("courses.form.selectSemester") }}
+                </option>
                 <option v-for="s in semesters" :key="s.id" :value="s.id">
                   {{ s.name }}
                 </option>
@@ -509,7 +579,9 @@ onMounted(loadData);
 
           <div class="grid-2">
             <div class="field">
-              <label for="course-credits">Credits (max 18)</label>
+              <label for="course-credits">{{
+                $t("courses.form.credits")
+              }}</label>
               <input
                 id="course-credits"
                 v-model.number="form.credits"
@@ -522,7 +594,7 @@ onMounted(loadData);
             </div>
 
             <div class="field">
-              <label for="course-seats">Student (max 35)</label>
+              <label for="course-seats">{{ $t("courses.form.seats") }}</label>
               <input
                 id="course-seats"
                 v-model.number="form.capacity"
@@ -537,13 +609,21 @@ onMounted(loadData);
 
           <button type="submit" class="btn-submit" :disabled="saving">
             {{
-              saving ? "Saving..." : editingId ? "Save changes" : "Save course"
+              saving
+                ? $t("courses.form.saving")
+                : editingId
+                  ? $t("courses.form.saveChanges")
+                  : $t("courses.form.saveCourse")
             }}
           </button>
         </form>
         <div class="preview-section">
-          <p class="preview-label">Live Student Card Preview</p>
-          <CourseCard :course="previewCourse" :is-new-preview="!editingId" />
+          <p class="preview-label">{{ $t("courses.preview.label") }}</p>
+          <CourseCard
+            :course="previewCourse"
+            :lang="lang"
+            :is-new-preview="!editingId"
+          />
         </div>
       </aside>
     </div>
@@ -585,51 +665,6 @@ onMounted(loadData);
   margin: 5px 0 0;
   font-size: 13.5px;
   color: #6e5e59;
-}
-
-.top-actions {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.btn-action {
-  padding: 9px 22px;
-  border-radius: 12px;
-  font-weight: 700;
-  font-size: 14px;
-  line-height: 1.2;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-.btn-save {
-  background: #ffffff;
-  border: 1.5px solid #15803d;
-  color: #15803d;
-}
-.btn-save:hover:not(:disabled) {
-  background: #f0fdf4;
-}
-.btn-save:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.btn-delete {
-  background: #ffffff;
-  border: 1.5px solid #b91c1c;
-  color: #b91c1c;
-}
-.btn-delete:hover {
-  background: #fef2f2;
-}
-.btn-edit {
-  background: #963424;
-  border: 1.5px solid #963424;
-  color: #ffffff;
-}
-.btn-edit:hover {
-  background: #7c281b;
-  border-color: #7c281b;
 }
 
 /* KPI Strip */
@@ -775,7 +810,10 @@ onMounted(loadData);
   font-size: 13.5px;
   color: #2b1a17;
   outline: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    background-color 0.15s ease;
 }
 .filters-row select {
   height: 42px;
@@ -786,7 +824,10 @@ onMounted(loadData);
   font-size: 13.5px;
   color: #2b1a17;
   outline: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    background-color 0.15s ease;
 }
 .search-box input:focus,
 .filters-row select:focus,
@@ -826,19 +867,6 @@ tbody tr:last-child td {
 }
 tbody tr:hover {
   background: #fdfaf7;
-}
-tbody tr.row-selected {
-  background: #fef2f2;
-}
-.col-check {
-  width: 50px;
-  text-align: center !important;
-}
-.row-check {
-  width: 16px;
-  height: 16px;
-  accent-color: #963424;
-  cursor: pointer;
 }
 .code-chip {
   display: inline-block;
@@ -1073,7 +1101,10 @@ tbody tr.row-selected {
   font-size: 14px;
   color: #2b1a17;
   outline: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    background-color 0.15s ease;
 }
 .grid-2 {
   display: grid;
@@ -1092,7 +1123,10 @@ tbody tr.row-selected {
   font-weight: 700;
   cursor: pointer;
   box-shadow: 0 6px 16px rgba(150, 52, 36, 0.24);
-  transition: transform 0.14s ease, box-shadow 0.14s ease, opacity 0.14s ease;
+  transition:
+    transform 0.14s ease,
+    box-shadow 0.14s ease,
+    opacity 0.14s ease;
 }
 .btn-submit:hover:not(:disabled) {
   transform: translateY(-1px);
@@ -1101,6 +1135,20 @@ tbody tr.row-selected {
 .btn-submit:disabled {
   opacity: 0.65;
   cursor: not-allowed;
+}
+
+.preview-section {
+  margin-top: 20px;
+  padding: 16px 20px 20px;
+  border-top: 1px solid #eee5df;
+}
+.preview-label {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #6e5e59;
 }
 
 @media (max-width: 1100px) {
@@ -1125,18 +1173,4 @@ tbody tr.row-selected {
     grid-template-columns: 1fr;
   }
 }
-.preview-section {
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px solid #eee5df;
-}
-.preview-label {
-  margin: 0 0 10px;
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #6e5e59;
-}
-
 </style>

@@ -4,7 +4,7 @@ A web-based student admission and registration system built as a graduation proj
 
 - **Backend:** Laravel 13 REST API with Laravel Sanctum token authentication
 - **Frontend:** Vue 3 + TypeScript single-page app (Vite)
-- **Database:** MySQL (`student_permission_db.sql`)
+- **Database:** MySQL (`student_admission_db.sql`)
 
 ---
 

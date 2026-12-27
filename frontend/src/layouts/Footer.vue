@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import { inject, ref, type Ref } from "vue";
-
-const lang = inject<Ref<"EN" | "KM">>("lang", ref("EN"));
+import logoUrl from "../assets/logo_clu.png";
 </script>
 
 <template>
@@ -10,17 +8,8 @@ const lang = inject<Ref<"EN" | "KM">>("lang", ref("EN"));
       <!-- Column 1: Brand & Description -->
       <div class="footer-brand-col">
         <div class="brand-lockup">
-          <div class="brand-emblem" aria-hidden="true">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-              <circle cx="12" cy="12" r="10" fill="#7b1e22" stroke="#f0c05a" stroke-width="1.6" />
-              <path
-                d="M12 5.5L7 8V12C7 15.2 9.1 17.8 12 18.8C14.9 17.8 17 15.2 17 12V8L12 5.5Z"
-                fill="rgba(240,192,90,0.22)"
-                stroke="#f0c05a"
-                stroke-width="1.3"
-              />
-              <path d="M12 9V14.5M9.8 11.2H14.2" stroke="#f0c05a" stroke-width="1.3" stroke-linecap="round" />
-            </svg>
+          <div class="brand-emblem">
+            <img :src="logoUrl" alt="Chenla University Logo" class="brand-logo" />
           </div>
           <div class="brand-titles">
             <div class="title-km">សាកលវិទ្យាល័យ ចេនឡា</div>
@@ -29,48 +18,44 @@ const lang = inject<Ref<"EN" | "KM">>("lang", ref("EN"));
         </div>
 
         <p class="brand-desc">
-          {{
-            lang === "EN"
-              ? "Chenla - a leading university in Cambodia recognized for academic excellence, innovation, and producing graduates who are ready to lead in a changing world."
-              : "សាកលវិទ្យាល័យ ចេនឡា ជាគ្រឹះស្ថានឧត្តមសិក្សាឈានមុខគេនៅកម្ពុជា ដែលត្រូវបានទទួលស្គាល់លើគុណភាពអប់រំ នវានុវត្តន៍ និងការបណ្តុះបណ្តាលធនធានមនុស្សប្រកបដោយសមត្ថភាព។"
-          }}
+          {{ $t("footer.desc") }}
         </p>
       </div>
 
       <!-- Column 2: Quick Links -->
       <div class="footer-col">
         <h3 class="col-heading">
-          {{ lang === "EN" ? "QUICK LINKS" : "តំណភ្ជាប់រហ័ស" }}
+          {{ $t("footer.quickLinks") }}
         </h3>
         <ul class="link-list">
           <li>
             <router-link to="/student/courses">
-              {{ lang === "EN" ? "Academic Programs" : "កម្មវិធីសិក្សា" }}
+              {{ $t("footer.links.programs") }}
             </router-link>
           </li>
           <li>
             <router-link to="/student/courses">
-              {{ lang === "EN" ? "News & Articles" : "ព័ត៌មាន និងអត្ថបទ" }}
+              {{ $t("footer.links.news") }}
             </router-link>
           </li>
           <li>
             <router-link to="/student/schedule">
-              {{ lang === "EN" ? "FAQs" : "សំណួរញឹកញាប់" }}
+              {{ $t("footer.links.faqs") }}
             </router-link>
           </li>
           <li>
             <router-link to="/student/admission">
-              {{ lang === "EN" ? "Our Team" : "ក្រុមការងាររបស់យើង" }}
+              {{ $t("footer.links.team") }}
             </router-link>
           </li>
           <li>
             <router-link to="/student/courses">
-              {{ lang === "EN" ? "Study Clubs" : "ក្លឹបសិក្សា" }}
+              {{ $t("footer.links.clubs") }}
             </router-link>
           </li>
           <li>
             <router-link to="/student/application" class="apply-link">
-              {{ lang === "EN" ? "Apply Now" : "ដាក់ពាក្យឥឡូវនេះ" }}
+              {{ $t("footer.links.applyNow") }}
             </router-link>
           </li>
         </ul>
@@ -79,7 +64,7 @@ const lang = inject<Ref<"EN" | "KM">>("lang", ref("EN"));
       <!-- Column 3: Contact Us -->
       <div class="footer-col">
         <h3 class="col-heading">
-          {{ lang === "EN" ? "CONTACT US" : "ទំនាក់ទំនងមកយើង" }}
+          {{ $t("footer.contactUs") }}
         </h3>
         <div class="contact-list">
           <a href="tel:+85512535080">+855 12 535 080</a>
@@ -89,11 +74,7 @@ const lang = inject<Ref<"EN" | "KM">>("lang", ref("EN"));
             <a href="mailto:admission@clu.edu.kh">admission@clu.edu.kh</a>
           </div>
           <p class="contact-address">
-            {{
-              lang === "EN"
-                ? "#10 street 146, Sangkat Veal Vong, Khan 7 Makara, Phnom Penh, Kingdom of Cambodia"
-                : "ផ្ទះលេខ ១០ ផ្លូវ ១៤៦ សង្កាត់វាលវង់ ខណ្ឌ ៧ មករា រាជធានីភ្នំពេញ ព្រះរាជាណាចក្រកម្ពុជា"
-            }}
+            {{ $t("footer.address") }}
           </p>
         </div>
       </div>
@@ -136,12 +117,21 @@ const lang = inject<Ref<"EN" | "KM">>("lang", ref("EN"));
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: rgba(240, 192, 90, 0.12);
-  border: 1.5px solid rgba(240, 192, 90, 0.55);
+  background: rgba(255, 255, 255, 0.95);
+  border: 2px solid rgba(240, 192, 90, 0.75);
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
+  padding: 2px;
   flex-shrink: 0;
+}
+
+.brand-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 50%;
 }
 
 .brand-titles {
